@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadastro Usuário - EMPRESTAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">EMPRESTAR</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMenu" aria-controls="navbarMenu" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMenu">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0" id="menuUsuario">
+                    <li class="nav-item"><a class="nav-link" href="index.html">Página Inicial</a></li>
+                    <li class="nav-item"><a class="nav-link" href="emprestimo.html">Empréstimo</a></li>
+                    <li class="nav-item"><a class="nav-link" href="equipamento.html">Equipamento</a></li>
+                    <li class="nav-item"><a class="nav-link" href="chat.html">Chat com Suporte</a></li>
+                    <li class="nav-item"><a class="nav-link" href="cadastroUsuario.html">Cadastro Usuário</a></li>
+                    <li class="nav-item"><a class="nav-link" href="suporte.html">Painel do Suporte</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>
+                </ul>
+                <div id="identificacaoLogado" class="d-flex align-items-center ms-3"></div>
+            </div>
+        </div>
+    </nav>
+    <div class="container mt-4">
+        <h2>Liberação de Usuários Pendentes</h2>
+    <div id="usuariosPendentes" class="mt-3"></div>
+    <div id="feedbackMsg" class="mt-2"></div>
+        <hr>
+        <h4 class="mt-4">Cadastro de Suporte/Atendente/Admin</h4>
+        <form id="formSuporte" class="mb-3">
+            <div class="row">
+                <div class="col-md-3 mb-2">
+                    <input type="text" class="form-control" id="nomeSuporte" placeholder="Nome" required>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <input type="text" class="form-control" id="usuarioSuporte" placeholder="Usuário" required>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <input type="password" class="form-control" id="senhaSuporte" placeholder="Senha" required>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <select class="form-select" id="nivelSuporte" required>
+                        <option value="admin">Admin</option>
+                        <option value="atendente">Atendente</option>
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Cadastrar Suporte</button>
+        </form>
+        <div id="msgSuporte" class="mb-2"></div>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            function exibirIdentificacaoLogado() {
+                let nome = localStorage.getItem('nomeUsuario') || localStorage.getItem('nomeSuporte') || 'Usuário';
+                let perfil = localStorage.getItem('perfil') || 'usuario';
+                let nivel = perfil === 'admin' ? 'Admin' : perfil.charAt(0).toUpperCase() + perfil.slice(1);
+                let avatar = nome.charAt(0).toUpperCase();
+                let html = `<span class='rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-2' style='width:32px; height:32px; font-size:18px;'>${avatar}</span>`;
+                if (perfil === 'admin') {
+                    html += `<span class='fw-bold'>Suporte: ${nome} <span class='badge bg-primary ms-1'>${nivel}</span></span>`;
+                } else {
+                    html += `<span class='fw-bold'>Usuário: ${nome}</span>`;
+                }
+                var el = document.getElementById('identificacaoLogado');
+                if (el) el.innerHTML = html;
+            }
+            exibirIdentificacaoLogado();
+        });
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Proteção: se não estiver logado, redireciona para login
+        if (!localStorage.getItem('logado')) {
+            window.location.href = 'login.html';
+        }
+        function renderizarMenuAdmin() {
+            if (localStorage.getItem('perfil') === 'admin') {
+                const links = [
+                    { href: 'index.html', label: 'Página Inicial' },
+                    { href: 'emprestimo.html', label: 'Empréstimo' },
+                    { href: 'equipamento.html', label: 'Equipamento' },
+                    { href: 'chat.html', label: 'Chat com Suporte' },
+                    { href: 'cadastroUsuario.html', label: 'Cadastro Usuário' },
+                    { href: 'suporte.html', label: 'Painel do Suporte' }
+                ];
+                const atual = window.location.pathname.split('/').pop();
+                document.getElementById('menuAdmin').innerHTML = links.filter(l => l.href !== atual).map(l => `<li class="nav-item"><a class="nav-link" href="${l.href}">${l.label}</a></li>`).join('') + `<li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>`;
+            }
+        }
+        renderizarMenuAdmin();
+        // Menu do admin: todos os links principais, exceto o da página atual
+        if (localStorage.getItem('perfil') === 'admin') {
+            const links = [
+                { href: 'index.html', label: 'Página Inicial' },
+                { href: 'emprestimo.html', label: 'Empréstimo' },
+                { href: 'equipamento.html', label: 'Equipamento' },
+                { href: 'chat.html', label: 'Chat com Suporte' },
+                { href: 'cadastroUsuario.html', label: 'Cadastro Usuário' },
+                { href: 'suporte.html', label: 'Painel do Suporte' }
+            ];
+            const atual = window.location.pathname.split('/').pop();
+            document.getElementById('menuAdmin').innerHTML = links.filter(l => l.href !== atual).map(l => `<li class="nav-item"><a class="nav-link" href="${l.href}">${l.label}</a></li>`).join('') + `<li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>`;
+        }
+    </script>
+    <script>
+        // Proteção: se não estiver logado, redireciona para login
+        // Proteção: se não estiver logado, redireciona para login
+        if (!localStorage.getItem('logado')) {
+            window.location.href = 'login.html';
+        }
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+    </script>
+    <script>
+        // Proteção simples: só permite acesso se for admin/atendente
+        // Exemplo: checar localStorage ou cookie (ajuste conforme backend)
+        // Aqui, só exibe aviso se não for admin
+        // Substitua por verificação real se implementar autenticação
+        function verificarAcesso() {
+            // Checa se está logado e se é admin
+            const perfil = localStorage.getItem('perfil');
+            if (perfil !== 'admin') {
+                document.body.innerHTML = '<div class="container mt-5"><div class="alert alert-danger">Acesso restrito! Somente pessoal autorizado (admin) pode acessar esta página.</div></div>';
+            }
+        }
+        verificarAcesso();
+    </script>
+    <script>
+        // Exemplo de carregamento de usuários pendentes
+        async function carregarPendentes() {
+            const res = await fetch('/api/usuarios');
+            if (res.ok) {
+                const usuarios = await res.json();
+                const pendentes = usuarios.filter(u => u.status === 'naoliberado');
+                const div = document.getElementById('usuariosPendentes');
+                if (pendentes.length === 0) {
+                    div.innerHTML = '<div class="text-success">Nenhum usuário pendente.</div>';
+                    return;
+                }
+                div.innerHTML = pendentes.map(u => `
+                    <div class="card mb-2">
+                        <div class="card-body d-flex justify-content-between align-items-center">
+                            <span><b>${u.nome}</b> (${u.email})</span>
+                            <div>
+                                <button class="btn btn-success btn-sm me-2" onclick="liberarUsuario(${u.idUsuario})">Liberar</button>
+                                <button class="btn btn-danger btn-sm" onclick="negarUsuario(${u.idUsuario})">Negar</button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+        async function liberarUsuario(id) {
+            const res = await fetch(`/api/usuarios/liberar/${id}`, { method: 'POST' });
+            const msgDiv = document.getElementById('feedbackMsg');
+            if (res.ok) {
+                msgDiv.innerHTML = '<span class="text-success">Usuário liberado com sucesso!</span>';
+            } else {
+                msgDiv.innerHTML = '<span class="text-danger">Erro ao liberar usuário.</span>';
+            }
+            carregarPendentes();
+            setTimeout(() => msgDiv.innerHTML = '', 3000);
+        }
+        async function negarUsuario(id) {
+            const res = await fetch(`/api/usuarios/${id}`, { method: 'DELETE' });
+            const msgDiv = document.getElementById('feedbackMsg');
+            if (res.ok) {
+                msgDiv.innerHTML = '<span class="text-success">Usuário negado e apagado!</span>';
+            } else {
+                msgDiv.innerHTML = '<span class="text-danger">Erro ao negar/apagar usuário.</span>';
+            }
+            carregarPendentes();
+            setTimeout(() => msgDiv.innerHTML = '', 3000);
+        }
+        carregarPendentes();
+    </script>
+        <script>
+            // Cadastro de suporte/atendente/admin
+            document.getElementById('formSuporte').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const nome = document.getElementById('nomeSuporte').value;
+                const usuario = document.getElementById('usuarioSuporte').value;
+                const senha = document.getElementById('senhaSuporte').value;
+                const nivel = document.getElementById('nivelSuporte').value;
+                const res = await fetch('/api/suportes/cadastro', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nome, usuario, senha, nivelDeAcesso: nivel })
+                });
+                const msgDiv = document.getElementById('msgSuporte');
+                if (res.ok) {
+                    msgDiv.innerHTML = '<span class="text-success">Suporte cadastrado com sucesso!</span>';
+                    e.target.reset();
+                } else {
+                    msgDiv.innerHTML = '<span class="text-danger">Erro ao cadastrar suporte.</span>';
+                }
+                setTimeout(() => msgDiv.innerHTML = '', 3000);
+            });
+        </script>
+    <script>
+        // Proteção de acesso por perfil
+        document.addEventListener('DOMContentLoaded', function() {
+            const perfil = localStorage.getItem('perfil');
+            const paginasAdmin = ['equipamento.html', 'cadastroUsuario.html', 'suporte.html'];
+            const atual = window.location.pathname.split('/').pop();
+            const paginaAnterior = localStorage.getItem('paginaAnterior') || 'index.html';
+            if (paginasAdmin.includes(atual) && perfil !== 'admin') {
+                alert('Acesso não autorizado!');
+                window.location.href = paginaAnterior;
+            } else {
+                localStorage.setItem('paginaAnterior', atual);
+            }
+        });
+    </script>
+</body>
+</html>

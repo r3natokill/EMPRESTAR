@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Realizar Empréstimo - EMPRESTAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">EMPRESTAR</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMenu" aria-controls="navbarMenu" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMenu">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0" id="menuUsuario">
+                    <!-- Links do menu -->
+                </ul>
+                <div id="identificacaoLogado" class="d-flex align-items-center ms-3"></div>
+            </div>
+        </div>
+    </nav>
+    <div class="container mt-4">
+        <h2>Realizar Empréstimo</h2>
+        <div id="feedbackEmprestimo" class="mb-2"></div>
+        <form id="formSolicitacaoEmprestimo" class="mb-4">
+            <h5>Selecione o equipamento e preencha os dados</h5>
+            <div class="mb-2">
+                <label for="equipamentoSelect" class="form-label">Equipamento</label>
+                <select class="form-select" id="equipamentoSelect" required></select>
+            </div>
+            <div class="mb-2">
+                <label for="motivo" class="form-label">Motivo do empréstimo</label>
+                <input type="text" class="form-control" id="motivo" required>
+            </div>
+            <div class="mb-2">
+                <label for="dataDesejada" class="form-label">Data desejada para devolução</label>
+                <input type="date" class="form-control" id="dataDesejada" required>
+            </div>
+            <div class="mb-2">
+                <label for="observacoes" class="form-label">Observações</label>
+                <textarea class="form-control" id="observacoes" rows="2"></textarea>
+            </div>
+            <button type="submit" class="btn btn-success">Solicitar Empréstimo</button>
+        </form>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Proteção: se não estiver logado, redireciona para login
+        if (!localStorage.getItem('logado')) {
+            window.location.href = 'login.html';
+        }
+
+        // Menu do admin ou usuário comum
+        function renderizarMenuUsuario() {
+            const perfil = localStorage.getItem('perfil');
+            const atual = window.location.pathname.split('/').pop();
+            // Menu sem link de Relatórios para todos os perfis
+            if (perfil === 'admin') {
+                const links = [
+                    { href: 'index.html', label: 'Página Inicial' },
+                    { href: 'emprestimo.html', label: 'Empréstimo' },
+                    { href: 'equipamento.html', label: 'Equipamento' },
+                    { href: 'chat.html', label: 'Chat com Suporte' },
+                    { href: 'cadastroUsuario.html', label: 'Cadastro Usuário' },
+                    { href: 'suporte.html', label: 'Painel do Suporte' }
+                ];
+                document.getElementById('menuUsuario').innerHTML = links.filter(l => l.href !== atual).map(l => `<li class="nav-item"><a class="nav-link" href="${l.href}">${l.label}</a></li>`).join('') + `<li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>`;
+            } else {
+                // Menu estático para usuário comum (sem Equipamento e sem Relatórios)
+                const linksUsuario = [
+                    { href: 'index.html', label: 'Página Inicial' },
+                    { href: 'emprestimo.html', label: 'Empréstimo' },
+                    { href: 'chat.html', label: 'Chat com Suporte' }
+                ];
+                document.getElementById('menuUsuario').innerHTML = linksUsuario.filter(l => l.href !== atual).map(l => `<li class="nav-item"><a class="nav-link" href="${l.href}">${l.label}</a></li>`).join('') + `<li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>`;
+            }
+        }
+    renderizarMenuUsuario();
+        renderizarMenuUsuario();
+
+        document.addEventListener('DOMContentLoaded', function() {
+            function exibirIdentificacaoLogado() {
+                let nome = localStorage.getItem('nomeUsuario') || localStorage.getItem('nomeSuporte') || 'Usuário';
+                let perfil = localStorage.getItem('perfil') || 'usuario';
+                let nivel = perfil === 'admin' ? 'Admin' : perfil.charAt(0).toUpperCase() + perfil.slice(1);
+                let avatar = nome.charAt(0).toUpperCase();
+                let html = `<span class='rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-2' style='width:32px; height:32px; font-size:18px;'>${avatar}</span>`;
+                if (perfil === 'admin') {
+                    html += `<span class='fw-bold'>Suporte: ${nome} <span class='badge bg-primary ms-1'>${nivel}</span></span>`;
+                } else {
+                    html += `<span class='fw-bold'>Usuário: ${nome}</span>`;
+                }
+                var el = document.getElementById('identificacaoLogado');
+                if (el) el.innerHTML = html;
+            }
+            exibirIdentificacaoLogado();
+        });
+    </script>
+    <script>
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+
+        // Carrega equipamentos no select e seleciona automaticamente se vier idEquipamento na URL
+        async function carregarEquipamentosSelect() {
+            const res = await fetch('/api/equipamentos');
+            if (res.ok) {
+                const equipamentos = await res.json();
+                const select = document.getElementById('equipamentoSelect');
+                select.innerHTML = equipamentos.filter(e => e.quantidadeDisponivel > 0).map(e => `
+                    <option value="${e.idEquipamento}">${e.nomeEquipamento} (${e.quantidadeDisponivel} disponíveis)</option>
+                `).join('');
+                if (select.innerHTML === '') {
+                    select.innerHTML = '<option disabled>Nenhum equipamento disponível</option>';
+                }
+                // Seleciona automaticamente o equipamento vindo da URL
+                const params = new URLSearchParams(window.location.search);
+                const idEquipamentoUrl = params.get('idEquipamento');
+                if (idEquipamentoUrl) {
+                    select.value = idEquipamentoUrl;
+                }
+            }
+        }
+
+        async function realizarEmprestimo(idEquipamento, motivo, dataDesejada, observacoes) {
+            const idUsuario = localStorage.getItem('idUsuario');
+            const res = await fetch(`/api/emprestimos/solicitar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ idEquipamento, motivo, dataDesejada, observacoes, idUsuario })
+            });
+            const msgDiv = document.getElementById('feedbackEmprestimo');
+            if (res.ok) {
+                msgDiv.innerHTML = '<span class="text-success">Solicitação enviada para aprovação do suporte!</span>';
+            } else {
+                msgDiv.innerHTML = '<span class="text-danger">Não foi possível solicitar o empréstimo.</span>';
+            }
+            setTimeout(() => msgDiv.innerHTML = '', 3000);
+        }
+
+        document.getElementById('formSolicitacaoEmprestimo').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const id = document.getElementById('equipamentoSelect').value;
+            const motivo = document.getElementById('motivo').value;
+            const dataDesejada = document.getElementById('dataDesejada').value;
+            const observacoes = document.getElementById('observacoes').value;
+            if (!id) {
+                document.getElementById('feedbackEmprestimo').innerHTML = '<span class="text-danger">Selecione um equipamento para solicitar o empréstimo.</span>';
+                return;
+            }
+            realizarEmprestimo(id, motivo, dataDesejada, observacoes);
+            e.target.reset();
+        });
+        // Ao carregar a página, se vier idEquipamento na URL, abre o dialog de confirmação
+        window.addEventListener('DOMContentLoaded', function() {
+            const params = new URLSearchParams(window.location.search);
+            const idEquipamentoUrl = params.get('idEquipamento');
+            if (idEquipamentoUrl) {
+                setTimeout(() => abrirDialogEmprestimo(idEquipamentoUrl), 400); // espera select carregar
+            }
+        });
+
+        // Função para abrir dialog/modal de confirmação do empréstimo
+        function abrirDialogEmprestimo(idEquipamento) {
+            const select = document.getElementById('equipamentoSelect');
+            const nome = select.options[select.selectedIndex].text;
+            const dialog = document.createElement('div');
+            dialog.className = 'modal fade';
+            dialog.id = 'modalEmprestimo';
+            dialog.tabIndex = -1;
+            dialog.innerHTML = `
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Confirmar Empréstimo</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p>Deseja realmente solicitar o empréstimo de <b>${nome}</b>?</p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="button" class="btn btn-success" id="btnConfirmarEmprestimo">Confirmar</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(dialog);
+            const modal = new bootstrap.Modal(dialog);
+            modal.show();
+            dialog.querySelector('#btnConfirmarEmprestimo').onclick = function() {
+                document.getElementById('formSolicitacaoEmprestimo').requestSubmit();
+                modal.hide();
+                dialog.remove();
+            };
+            dialog.addEventListener('hidden.bs.modal', () => dialog.remove());
+        }
+
+        carregarEquipamentosSelect();
+    </script>
+</body>
+</html>

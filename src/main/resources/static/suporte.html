@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel do Suporte - EMPRESTAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">EMPRESTAR</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMenu" aria-controls="navbarMenu" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMenu">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0" id="menuAdmin">
+                    <li class="nav-item"><a class="nav-link" href="index.html">Página Inicial</a></li>
+                    <li class="nav-item"><a class="nav-link" href="emprestimo.html">Empréstimo</a></li>
+                    <li class="nav-item"><a class="nav-link" href="equipamento.html">Equipamento</a></li>
+                    <li class="nav-item"><a class="nav-link" href="chat.html">Chat com Suporte</a></li>
+                    <li class="nav-item"><a class="nav-link" href="cadastroUsuario.html">Cadastro Usuário</a></li>
+                    <li class="nav-item"><a class="nav-link" href="suporte.html">Painel do Suporte</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>
+                </ul>
+                <div id="identificacaoLogado" class="d-flex align-items-center ms-3"></div>
+            </div>
+        </div>
+    </nav>
+    <div class="container mt-4">
+        <h2>Painel do Suporte</h2>
+        <ul class="nav nav-tabs mb-3" id="dashboardTabs">
+            <li class="nav-item"><a class="nav-link active" id="tab-dashboard" href="#" onclick="mostrarAba('dashboard')">Dashboard do Admin</a></li>
+            <li class="nav-item"><a class="nav-link" id="tab-aprovacao" href="#" onclick="mostrarAba('aprovacao')">Empréstimos para Aprovar</a></li>
+            <li class="nav-item"><a class="nav-link" id="tab-devolucao" href="#" onclick="mostrarAba('devolucao')">Devolução de Equipamentos</a></li>
+            <li class="nav-item"><a class="nav-link" id="tab-relatorio" href="#" onclick="mostrarAba('relatorio')">Relatório Geral de Empréstimos</a></li>
+        </ul>
+        <div id="dashboard" class="mb-4"></div>
+    <div id="painelSolicitacoes" class="mb-4" style="display:none;"></div>
+    <div id="painelDevolucao" class="mb-4" style="display:none;"></div>
+    <div id="relatorios" style="display:none;"></div>
+    <div id="filtrosPesquisa" class="mb-4" style="display:none;"></div>
+    <div id="perfilUsuarioBox" class="mb-4"></div>
+        <div id="chat"></div>
+    <!-- <div id="painelUsuarios" class="mb-4"></div> -->
+        <!-- Conteúdo dinâmico conforme nível de acesso -->
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Removido JS que sobrescrevia o menu e apagava o identificador
+    // ...existing code...
+
+        // Identificação logada no menu
+        document.addEventListener('DOMContentLoaded', function() {
+            function exibirIdentificacaoLogado() {
+                let nome = localStorage.getItem('nomeUsuario') || localStorage.getItem('nomeSuporte') || 'Usuário';
+                let perfil = localStorage.getItem('perfil') || 'usuario';
+                let nivel = perfil === 'admin' ? 'Admin' : perfil.charAt(0).toUpperCase() + perfil.slice(1);
+                let avatar = nome.charAt(0).toUpperCase();
+                let html = `<span class='rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-2' style='width:32px; height:32px; font-size:18px;'>${avatar}</span>`;
+                if (perfil === 'admin') {
+                    html += `<span class='fw-bold'>Suporte: ${nome} <span class='badge bg-primary ms-1'>${nivel}</span></span>`;
+                } else {
+                    html += `<span class='fw-bold'>Usuário: ${nome}</span>`;
+                }
+                var el = document.getElementById('identificacaoLogado');
+                if (el) el.innerHTML = html;
+            }
+            exibirIdentificacaoLogado();
+        });
+    </script>
+    <script>
+        // Controle de abas do dashboard
+        function mostrarAba(aba) {
+            const dashboardEl = document.getElementById('dashboard');
+            if (dashboardEl) dashboardEl.style.display = aba === 'dashboard' ? '' : 'none';
+            const painelSolicitacoesEl = document.getElementById('painelSolicitacoes');
+            if (painelSolicitacoesEl) painelSolicitacoesEl.style.display = aba === 'aprovacao' ? '' : 'none';
+            const painelDevolucaoEl = document.getElementById('painelDevolucao');
+            if (painelDevolucaoEl) painelDevolucaoEl.style.display = aba === 'devolucao' ? '' : 'none';
+            const relatoriosEl = document.getElementById('relatorios');
+            if (relatoriosEl) relatoriosEl.style.display = aba === 'relatorio' ? '' : 'none';
+            const tabDashboard = document.getElementById('tab-dashboard');
+            if (tabDashboard) tabDashboard.classList.toggle('active', aba === 'dashboard');
+            const tabAprovacao = document.getElementById('tab-aprovacao');
+            if (tabAprovacao) tabAprovacao.classList.toggle('active', aba === 'aprovacao');
+            const tabDevolucao = document.getElementById('tab-devolucao');
+            if (tabDevolucao) tabDevolucao.classList.toggle('active', aba === 'devolucao');
+            const tabRelatorio = document.getElementById('tab-relatorio');
+            if (tabRelatorio) tabRelatorio.classList.toggle('active', aba === 'relatorio');
+        }
+        // Inicializa na aba dashboard
+        mostrarAba('dashboard');
+        // Painel de solicitações de empréstimo pendentes
+        async function carregarSolicitacoesPendentes() {
+            if (localStorage.getItem('perfil') === 'admin' || localStorage.getItem('perfil') === 'atendente') {
+                const res = await fetch('/api/emprestimos/pendentes');
+                if (res.ok) {
+                    const solicitacoes = await res.json();
+                    if (solicitacoes.length === 0) {
+                        document.getElementById('painelSolicitacoes').innerHTML = `<h5>Solicitações de Empréstimo Pendentes</h5><div class='text-secondary'>Nenhuma solicitação pendente.</div>`;
+                        return;
+                    }
+                    // Buscar dados completos de usuário e equipamento
+                    const promises = solicitacoes.map(async s => {
+                        const resUsuario = await fetch(`/api/usuarios`);
+                        let usuario = { nome: 'Desconhecido' };
+                        if (resUsuario.ok) {
+                            const usuarios = await resUsuario.json();
+                            usuario = usuarios.find(u => u.idUsuario == s.idUsuario) || usuario;
+                        }
+                        const resEquip = await fetch(`/api/equipamentos`);
+                        let equipamento = { nomeEquipamento: 'Desconhecido' };
+                        if (resEquip.ok) {
+                            const equipamentos = await resEquip.json();
+                            equipamento = equipamentos.find(e => e.idEquipamento == s.idEquipamento) || equipamento;
+                        }
+                        return { ...s, usuario, equipamento };
+                    });
+                    const solicitacoesCompletas = await Promise.all(promises);
+                    document.getElementById('painelSolicitacoes').innerHTML = `<h5>Solicitações de Empréstimo Pendentes</h5>` +
+                        solicitacoesCompletas.map(s => `
+                            <div class='card mb-2'>
+                                <div class='card-body'>
+                                    <b>Usuário:</b> ${s.usuario.nome}<br>
+                                    <b>Equipamento:</b> ${s.equipamento.nomeEquipamento}<br>
+                                    <b>Motivo:</b> ${s.motivo}<br>
+                                    <b>Data Desejada:</b> ${s.dataDesejada}<br>
+                                    <b>Observações:</b> ${s.observacoes || ''}<br>
+                                    <button class='btn btn-success btn-sm mt-2' onclick='aprovarSolicitacao(${s.id})'>Aprovar</button>
+                                    <button class='btn btn-danger btn-sm mt-2 ms-2' onclick='recusarSolicitacao(${s.id})'>Recusar</button>
+                                </div>
+                            </div>
+                        `).join('');
+                }
+            }
+        }
+        carregarSolicitacoesPendentes();
+
+        // Funções de aprovação/recusa
+        async function aprovarSolicitacao(idSolicitacao) {
+            const res = await fetch(`/api/emprestimos/aprovar/${idSolicitacao}`, { method: 'POST' });
+            if (res.ok) {
+                // Após aprovar, buscar o empréstimo ativo do usuário/equipamento
+                const solicitacao = await res.json();
+                const idUsuario = solicitacao.idUsuario;
+                const idEquipamento = solicitacao.idEquipamento;
+                // Buscar empréstimo ativo para esse usuário/equipamento
+                const resEmp = await fetch(`/api/emprestimos`);
+                let idEmprestimo = null;
+                if (resEmp.ok) {
+                    const emprestimos = await resEmp.json();
+                    const emp = emprestimos.find(e => e.status === 'ativo' && e.usuario && e.usuario.idUsuario === idUsuario && e.equipamento && e.equipamento.idEquipamento === idEquipamento);
+                    if (emp) idEmprestimo = emp.idEmprestimo;
+                }
+                alert('Solicitação aprovada! Empréstimo registrado com id: ' + (idEmprestimo || 'NÃO ENCONTRADO'));
+                carregarSolicitacoesPendentes();
+                carregarPainelDevolucao();
+                carregarRelatorios();
+                carregarDashboard();
+                mostrarAba('relatorio'); // Após aprovação, mostra relatório atualizado
+            } else {
+                const erro = await res.text();
+                alert('Erro ao aprovar: ' + erro);
+            }
+        }
+        async function recusarSolicitacao(idSolicitacao) {
+            const res = await fetch(`/api/emprestimos/recusar/${idSolicitacao}`, { method: 'POST' });
+            if (res.ok) {
+                alert('Solicitação recusada!');
+                carregarSolicitacoesPendentes();
+            } else {
+                const erro = await res.text();
+                alert('Erro ao recusar: ' + erro);
+            }
+        }
+        // Painel de usuários para chat privado removido nesta página
+
+        // Chat privado do suporte com usuário selecionado
+        let usuarioSelecionadoId = null;
+        let usuarioSelecionadoNome = '';
+        let usuarioSelecionadoEmail = '';
+        async function abrirChatPrivado(idUsuario, nomeUsuario, emailUsuario) {
+            usuarioSelecionadoId = idUsuario;
+            usuarioSelecionadoNome = nomeUsuario;
+            usuarioSelecionadoEmail = emailUsuario;
+            const idSuporte = localStorage.getItem('idSuporte');
+            if (!idSuporte) {
+                document.getElementById('chat').innerHTML = '<div class="text-danger">Erro: suporte não identificado.</div>';
+                return;
+            }
+            const res = await fetch(`/api/chat-privado/${idUsuario}/${idSuporte}`);
+            const mensagens = await res.json();
+            document.getElementById('chat').innerHTML = `<h5>Chat Privado com ${nomeUsuario} (${emailUsuario})</h5><div id='chatBox' class='border rounded p-3 mb-3' style='height:300px; overflow-y:auto;'></div><form id='chatForm'><div class='mb-3'><textarea class='form-control' id='mensagem' rows='2' placeholder='Digite sua mensagem...'></textarea></div><button type='submit' class='btn btn-primary'>Enviar</button></form>`;
+            const chatBox = document.getElementById('chatBox');
+            chatBox.innerHTML = mensagens.map(m => {
+                let nomeExibicao = m.identificacao;
+                if (!nomeExibicao || nomeExibicao === 'undefined') {
+                    nomeExibicao = 'SUPORTE DESCONHECIDO';
+                }
+                return `<div><b>${nomeExibicao}:</b> ${m.conteudo}</div>`;
+            }).join('');
+            // Remove event listener anterior, se existir
+            const chatForm = document.getElementById('chatForm');
+            chatForm.onsubmit = async function(e) {
+                e.preventDefault();
+                const conteudo = document.getElementById('mensagem').value;
+                let remetente = 'suporte';
+                let identificacao = 'SUPORTE ' + (localStorage.getItem('nomeSuporte') || localStorage.getItem('usuario'));
+                try {
+                    const resEnvio = await fetch(`/api/chat-privado/${idUsuario}/${idSuporte}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ conteudo, remetente, identificacao })
+                    });
+                    if (resEnvio.ok) {
+                        document.getElementById('mensagem').value = '';
+                        abrirChatPrivado(idUsuario, nomeUsuario, emailUsuario);
+                    } else {
+                        const erro = await resEnvio.text();
+                        alert('Erro ao enviar mensagem: ' + erro);
+                    }
+                } catch (err) {
+                    alert('Falha na requisição: ' + err);
+                }
+            };
+        }
+        // Proteção: se não estiver logado, redireciona para login
+        // Proteção: se não estiver logado, redireciona para login
+        if (!localStorage.getItem('logado')) {
+            window.location.href = 'login.html';
+        }
+        // Exibe o menu Cadastro Usuário apenas para admin
+        if (localStorage.getItem('perfil') === 'admin') {
+            const linkCadastroUsuario = document.getElementById('linkCadastroUsuario');
+            if (linkCadastroUsuario) {
+                linkCadastroUsuario.style.display = 'block';
+            }
+        }
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+
+        // Painel de devolução para suporte
+        async function carregarPainelDevolucao() {
+            if (localStorage.getItem('perfil') === 'admin' || localStorage.getItem('perfil') === 'atendente') {
+                const res = await fetch('/api/emprestimos');
+                if (res.ok) {
+                    const emprestimos = await res.json();
+                    const ativos = emprestimos.filter(e => e.status === 'ativo' && e.idEmprestimo);
+                    let ids = ativos.map(e => e.idEmprestimo).join(', ');
+                    document.getElementById('painelDevolucao').innerHTML = `<h5>Devolução de Equipamentos</h5><div class='mb-2 text-info'>IDs de empréstimos ativos: ${ids || 'Nenhum'}</div>` + ativos.map(e => `
+                        <div class='card mb-2'>
+                            <div class='card-body'>
+                                <b>ID Empréstimo:</b> ${e.idEmprestimo}<br>
+                                <b>Usuário:</b> ${e.usuario && e.usuario.nome ? e.usuario.nome : 'Desconhecido'} (ID: ${e.usuario && e.usuario.idUsuario ? e.usuario.idUsuario : 'N/A'})<br>
+                                <b>Equipamento:</b> ${e.equipamento && e.equipamento.nomeEquipamento ? e.equipamento.nomeEquipamento : 'Desconhecido'} (ID: ${e.equipamento && e.equipamento.idEquipamento ? e.equipamento.idEquipamento : 'N/A'})<br>
+                                <b>Data Empréstimo:</b> ${e.dataEmprestimo || ''}<br>
+                                <b>Status:</b> ${e.status}<br>
+                                <button class='btn btn-warning btn-sm mt-2' onclick='devolverEmprestimoSuporte(${e.idEmprestimo})'>Marcar como Devolvido</button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+        carregarPainelDevolucao();
+
+        // Exibe o filtro de pesquisa apenas na aba Relatório Geral de Empréstimos
+        function exibirFiltroRelatorio() {
+            if (localStorage.getItem('perfil') === 'admin' || localStorage.getItem('perfil') === 'atendente') {
+                document.getElementById('filtrosPesquisa').innerHTML = `
+                    <h5>Filtros de Pesquisa</h5>
+                    <input type='text' class='form-control mb-2' id='filtroUsuario' placeholder='Pesquisar por usuário...'>
+                    <button class='btn btn-secondary' onclick='filtrarRelatorio()'>Filtrar</button>
+                `;
+                document.getElementById('filtrosPesquisa').style.display = '';
+            }
+        }
+        function esconderFiltroRelatorio() {
+            document.getElementById('filtrosPesquisa').style.display = 'none';
+        }
+        // Função mostrarAba corrigida para exibir filtro só na aba de relatório
+        function mostrarAba(aba) {
+            const dashboardEl = document.getElementById('dashboard');
+            if (dashboardEl) dashboardEl.style.display = aba === 'dashboard' ? '' : 'none';
+            const painelSolicitacoesEl = document.getElementById('painelSolicitacoes');
+            if (painelSolicitacoesEl) painelSolicitacoesEl.style.display = aba === 'aprovacao' ? '' : 'none';
+            const painelDevolucaoEl = document.getElementById('painelDevolucao');
+            if (painelDevolucaoEl) painelDevolucaoEl.style.display = aba === 'devolucao' ? '' : 'none';
+            const relatoriosEl = document.getElementById('relatorios');
+            if (relatoriosEl) relatoriosEl.style.display = aba === 'relatorio' ? '' : 'none';
+            const tabDashboard = document.getElementById('tab-dashboard');
+            if (tabDashboard) tabDashboard.classList.toggle('active', aba === 'dashboard');
+            const tabAprovacao = document.getElementById('tab-aprovacao');
+            if (tabAprovacao) tabAprovacao.classList.toggle('active', aba === 'aprovacao');
+            const tabDevolucao = document.getElementById('tab-devolucao');
+            if (tabDevolucao) tabDevolucao.classList.toggle('active', aba === 'devolucao');
+            const tabRelatorio = document.getElementById('tab-relatorio');
+            if (tabRelatorio) tabRelatorio.classList.toggle('active', aba === 'relatorio');
+            // Exibe filtro só na aba de relatório
+            if (aba === 'relatorio') {
+                exibirFiltroRelatorio();
+            } else {
+                esconderFiltroRelatorio();
+            }
+        }
+        // Inicializa na aba dashboard
+        mostrarAba('dashboard');
+
+        // Relatórios de empréstimos removidos: só aparecem ao pesquisar por usuário
+        document.getElementById('relatorios').innerHTML = '';
+
+        // Filtro de relatório + exibição de perfil do usuário pesquisado
+        async function filtrarRelatorio() {
+            const filtro = document.getElementById('filtroUsuario').value.trim().toLowerCase();
+            if (!filtro) {
+                document.getElementById('perfilUsuarioBox').innerHTML = '';
+                document.getElementById('relatorios').style.display = '';
+                carregarRelatorios();
+                return;
+            }
+            // Buscar usuário liberado
+            const resUsuarios = await fetch('/api/usuarios');
+            let usuario = null;
+            if (resUsuarios.ok) {
+                const usuarios = await resUsuarios.json();
+                usuario = usuarios.find(u => u.status === 'liberado' && (u.nome.toLowerCase().includes(filtro) || u.email.toLowerCase().includes(filtro)));
+            }
+            if (!usuario) {
+                document.getElementById('perfilUsuarioBox').innerHTML = `<div class='alert alert-warning'>Usuário não encontrado ou não liberado.</div>`;
+                document.getElementById('relatorios').innerHTML = '';
+                document.getElementById('relatorios').style.display = '';
+                return;
+            }
+            // Exibir box de perfil
+            document.getElementById('perfilUsuarioBox').innerHTML = `
+                <div class='card shadow-sm mb-3'>
+                    <div class='card-header bg-info text-white'>Perfil do Usuário</div>
+                    <div class='card-body'>
+                        <b>Nome:</b> ${usuario.nome}<br>
+                        <b>Email:</b> ${usuario.email}<br>
+                        <b>Status:</b> <span class='badge bg-success'>${usuario.status}</span><br>
+                        <b>ID:</b> ${usuario.idUsuario}
+                    </div>
+                </div>
+            `;
+            // Buscar todos os empréstimos e filtrar pelo idUsuario
+            const resEmprestimos = await fetch(`/api/emprestimos`);
+            if (resEmprestimos.ok) {
+                const emprestimos = await resEmprestimos.json();
+                const emprestimosUsuario = emprestimos.filter(e => e.usuario && e.usuario.idUsuario == usuario.idUsuario);
+                document.getElementById('relatorios').style.display = '';
+                if (emprestimosUsuario.length === 0) {
+                    document.getElementById('relatorios').innerHTML = `<div class='alert alert-secondary'>Nenhum empréstimo encontrado para este usuário.</div>`;
+                } else {
+                    document.getElementById('relatorios').innerHTML = `<h5>Empréstimos do Usuário</h5>` + emprestimosUsuario.map(e => `
+                        <div class='card mb-2'>
+                            <div class='card-body'>
+                                <b>ID do Empréstimo:</b> ${e.idEmprestimo}<br>
+                                <b>ID do Usuário:</b> ${e.usuario && e.usuario.idUsuario ? e.usuario.idUsuario : '-'}<br>
+                                <b>Equipamento:</b> ${e.equipamento.nomeEquipamento}<br>
+                                <b>Data Empréstimo:</b> ${e.dataEmprestimo || '-'}<br>
+                                <b>Data Devolução:</b> ${e.dataDevolucao || '-'}<br>
+                                <b>Status:</b> <span class='badge bg-${e.status === 'ativo' ? 'success' : e.status === 'atrasado' ? 'danger' : 'secondary'}'>${e.status}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } else {
+                document.getElementById('relatorios').innerHTML = `<div class='alert alert-danger'>Erro ao buscar empréstimos do usuário.</div>`;
+            }
+        }
+
+        // Função para devolução pelo suporte
+        async function devolverEmprestimoSuporte(idEmprestimo) {
+            const res = await fetch(`/api/emprestimos/${idEmprestimo}/devolver`, { method: 'POST' });
+            if (res.ok) {
+                alert('Equipamento marcado como devolvido!');
+                carregarPainelDevolucao();
+                carregarRelatorios();
+                carregarDashboard();
+            } else {
+                const erro = await res.text();
+                alert('Não foi possível marcar como devolvido.\nID do empréstimo: ' + idEmprestimo + '\nMotivo: ' + erro + '\n\nVerifique se o id exibido no painel corresponde ao id do empréstimo real na tabela.');
+            }
+        }
+
+        // ...chat geral removido, agora só chat privado por usuário...
+
+        // Dashboard do admin
+        async function carregarDashboard() {
+            const dashboardDiv = document.getElementById('dashboard');
+            dashboardDiv.innerHTML = '<div class="text-center text-secondary">Carregando dados...</div>';
+            try {
+                const res = await fetch('/api/suportes/dashboard');
+                if (res.ok) {
+                    const data = await res.json();
+                    dashboardDiv.innerHTML = `
+                        <div class='card shadow-lg'>
+                            <div class='card-header bg-primary text-white'>Dashboard do Admin</div>
+                            <div class='card-body'>
+                                <div class='row mb-2'>
+                                    <div class='col-md-4'><b>Total de Usuários:</b> ${data.totalUsuarios}</div>
+                                    <div class='col-md-4'><b>Total de Empréstimos:</b> ${data.totalEmprestimos}</div>
+                                    <div class='col-md-4'><b>Total de Equipamentos:</b> ${data.totalEquipamentos}</div>
+                                </div>
+                                <div class='row mb-2'>
+                                    <div class='col-md-4'><b>Empréstimos Ativos:</b> ${data.emprestimosAtivos}</div>
+                                    <div class='col-md-4'><b>Empréstimos Atrasados:</b> ${data.emprestimosAtrasados}</div>
+                                    <div class='col-md-4'><b>Empréstimos Devolvidos:</b> ${data.emprestimosDevolvidos}</div>
+                                </div>
+                                <div class='row'>
+                                    <div class='col-md-4'><b>Equipamentos Disponíveis:</b> ${data.equipamentosDisponiveis}</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    dashboardDiv.innerHTML = '<div class="text-danger text-center">Não foi possível carregar os dados do painel.</div>';
+                }
+            } catch (e) {
+                dashboardDiv.innerHTML = '<div class="text-danger text-center">Erro ao conectar ao backend.</div>';
+            }
+        }
+        carregarDashboard();
+
+        // Proteção de acesso por perfil
+        document.addEventListener('DOMContentLoaded', function() {
+            const perfil = localStorage.getItem('perfil');
+            const paginasAdmin = ['equipamento.html', 'cadastroUsuario.html', 'suporte.html'];
+            const atual = window.location.pathname.split('/').pop();
+            const paginaAnterior = localStorage.getItem('paginaAnterior') || 'index.html';
+            if (paginasAdmin.includes(atual) && perfil !== 'admin') {
+                alert('Acesso não autorizado!');
+                window.location.href = paginaAnterior;
+            } else {
+                localStorage.setItem('paginaAnterior', atual);
+            }
+        });
+    </script>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

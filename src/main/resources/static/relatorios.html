@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relatórios de Empréstimos - EMPRESTAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">EMPRESTAR</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMenu" aria-controls="navbarMenu" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMenu">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0" id="menuUsuario"></ul>
+                <div id="identificacaoLogado" class="d-flex align-items-center ms-3"></div>
+            </div>
+        </div>
+    </nav>
+    <div class="container mt-4">
+        <h2>Relatórios de Empréstimos</h2>
+        <div id="relatorioUsuario" class="mb-4"></div>
+        <div id="relatorioGeral" class="mb-4"></div>
+        <div id="filtros" class="mb-4"></div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Proteção: se não estiver logado, redireciona para login
+        if (!localStorage.getItem('logado')) {
+            window.location.href = 'login.html';
+        } else {
+            // Menu do admin ou usuário comum
+            const perfil = localStorage.getItem('perfil');
+            const atual = window.location.pathname.split('/').pop();
+            if (perfil === 'admin') {
+                const links = [
+                    { href: 'index.html', label: 'Página Inicial' },
+                    { href: 'emprestimo.html', label: 'Empréstimo' },
+                    { href: 'relatorios.html', label: 'Relatórios' },
+                    { href: 'equipamento.html', label: 'Equipamento' },
+                    { href: 'chat.html', label: 'Chat com Suporte' },
+                    { href: 'cadastroUsuario.html', label: 'Cadastro Usuário' },
+                    { href: 'suporte.html', label: 'Painel do Suporte' }
+                ];
+                document.getElementById('menuUsuario').innerHTML = links.filter(l => l.href !== atual).map(l => `<li class="nav-item"><a class="nav-link" href="${l.href}">${l.label}</a></li>`).join('') + `<li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>`;
+            } else {
+                // Menu estático para usuário comum (sem Equipamento)
+                const linksUsuario = [
+                    { href: 'index.html', label: 'Página Inicial' },
+                    { href: 'emprestimo.html', label: 'Empréstimo' },
+                    { href: 'relatorios.html', label: 'Relatórios' },
+                    { href: 'chat.html', label: 'Chat com Suporte' }
+                ];
+                document.getElementById('menuUsuario').innerHTML = linksUsuario.filter(l => l.href !== atual).map(l => `<li class="nav-item"><a class="nav-link" href="${l.href}">${l.label}</a></li>`).join('') + `<li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>`;
+            }
+            renderizarMenuUsuario();
+
+            // Identificação logada no menu
+            function exibirIdentificacaoLogado() {
+                let nome = localStorage.getItem('nomeUsuario') || localStorage.getItem('nomeSuporte') || 'Usuário';
+                let perfil = localStorage.getItem('perfil') || 'usuario';
+                let nivel = perfil === 'admin' ? 'Admin' : perfil.charAt(0).toUpperCase() + perfil.slice(1);
+                let avatar = nome.charAt(0).toUpperCase();
+                let html = `<span class='rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-2' style='width:32px; height:32px; font-size:18px;'>${avatar}</span>`;
+                if (perfil === 'admin') {
+                    html += `<span class='fw-bold'>Suporte: ${nome} <span class='badge bg-primary ms-1'>${nivel}</span></span>`;
+                } else {
+                    html += `<span class='fw-bold'>Usuário: ${nome}</span>`;
+                }
+                document.getElementById('identificacaoLogado').innerHTML = html;
+            }
+            exibirIdentificacaoLogado();
+        }
+        // Exemplo de filtro para suporte
+        if (localStorage.getItem('perfil') === 'admin' || localStorage.getItem('perfil') === 'atendente') {
+            document.getElementById('filtros').innerHTML = `
+                <h5>Filtros de Pesquisa</h5>
+                <input type="text" class="form-control mb-2" id="filtroUsuario" placeholder="Pesquisar por usuário...">
+                <button class="btn btn-secondary" onclick="filtrarRelatorio()">Filtrar</button>
+            `;
+        }
+        // Exemplo de carregamento de relatórios
+        async function carregarRelatorios() {
+            // Relatório do usuário logado
+            if (localStorage.getItem('perfil') === 'usuario') {
+                const res = await fetch('/api/emprestimos/usuario');
+                if (res.ok) {
+                    const emprestimos = await res.json();
+                    document.getElementById('relatorioUsuario').innerHTML = `<h5>Seus Empréstimos</h5>` + emprestimos.map(e => `
+                        <div class="card mb-2">
+                            <div class="card-body">
+                                <b>Equipamento:</b> ${e.equipamento.nomeEquipamento}<br>
+                                <b>Data Empréstimo:</b> ${e.dataEmprestimo}<br>
+                                <b>Status:</b> <span class="badge bg-${e.status === 'ativo' ? 'success' : e.status === 'atrasado' ? 'danger' : 'secondary'}">${e.status}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+            // Relatório geral para suporte
+            if (localStorage.getItem('perfil') === 'admin' || localStorage.getItem('perfil') === 'atendente') {
+                const res = await fetch('/api/emprestimos');
+                if (res.ok) {
+                    const emprestimos = await res.json();
+                    document.getElementById('relatorioGeral').innerHTML = `<h5>Empréstimos de Todos os Usuários</h5>` + emprestimos.map(e => `
+                        <div class="card mb-2">
+                            <div class="card-body">
+                                <b>Usuário:</b> ${e.usuario.nome}<br>
+                                <b>Equipamento:</b> ${e.equipamento.nomeEquipamento}<br>
+                                <b>Data Empréstimo:</b> ${e.dataEmprestimo}<br>
+                                <b>Status:</b> <span class="badge bg-${e.status === 'ativo' ? 'success' : e.status === 'atrasado' ? 'danger' : 'secondary'}">${e.status}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+        carregarRelatorios();
+        // Exemplo de filtro
+        async function filtrarRelatorio() {
+            const filtro = document.getElementById('filtroUsuario').value;
+            const res = await fetch(`/api/emprestimos?usuario=${filtro}`);
+            if (res.ok) {
+                const emprestimos = await res.json();
+                document.getElementById('relatorioGeral').innerHTML = `<h5>Empréstimos Filtrados</h5>` + emprestimos.map(e => `
+                    <div class="card mb-2">
+                        <div class="card-body">
+                            <b>Usuário:</b> ${e.usuario.nome}<br>
+                            <b>Equipamento:</b> ${e.equipamento.nomeEquipamento}<br>
+                            <b>Data Empréstimo:</b> ${e.dataEmprestimo}<br>
+                            <b>Status:</b> <span class="badge bg-${e.status === 'ativo' ? 'success' : e.status === 'atrasado' ? 'danger' : 'secondary'}">${e.status}</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+    </script>
+</body>
+</html>

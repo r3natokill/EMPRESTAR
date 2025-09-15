@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Equipamento - EMPRESTAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">EMPRESTAR</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMenu" aria-controls="navbarMenu" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMenu">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0" id="menuUsuario">
+                    <li class="nav-item"><a class="nav-link" href="index.html">Página Inicial</a></li>
+                    <li class="nav-item"><a class="nav-link" href="emprestimo.html">Empréstimo</a></li>
+                    <li class="nav-item"><a class="nav-link" href="equipamento.html">Equipamento</a></li>
+                    <li class="nav-item"><a class="nav-link" href="chat.html">Chat com Suporte</a></li>
+                    <li class="nav-item"><a class="nav-link" href="cadastroUsuario.html">Cadastro Usuário</a></li>
+                    <li class="nav-item"><a class="nav-link" href="suporte.html">Painel do Suporte</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>
+                </ul>
+                <div id="identificacaoLogado" class="d-flex align-items-center ms-3"></div>
+            </div>
+        </div>
+    </nav>
+    <div class="container mt-4">
+                <h2>Gestão de Equipamentos</h2>
+                <div class="row">
+                    <div class="col-md-6">
+                        <form id="formEquipamento" class="mb-4">
+                            <div id="feedbackEquipamento" class="mb-2"></div>
+                            <div class="mb-2">
+                                <label for="nomeEquipamento" class="form-label">Nome</label>
+                                <input type="text" class="form-control" id="nomeEquipamento" required>
+                            </div>
+                            <div class="mb-2">
+                                <label for="descricao" class="form-label">Descrição</label>
+                                <input type="text" class="form-control" id="descricao" required>
+                            </div>
+                            <div class="mb-2">
+                                <label for="quantidade" class="form-label">Quantidade</label>
+                                <input type="number" class="form-control" id="quantidade" required>
+                            </div>
+                            <div class="mb-2">
+                                <label for="fotoEquipamento" class="form-label">Foto</label>
+                                <input type="file" class="form-control" id="fotoEquipamento" accept="image/*">
+                            </div>
+                            <button type="submit" class="btn btn-success">Adicionar Equipamento</button>
+                        </form>
+                    </div>
+                    <div class="col-md-6">
+                        <h5>Equipamentos Registrados</h5>
+                        <div id="listaEquipamentos"></div>
+                    </div>
+                </div>
+                <!-- Modal de edição -->
+                <div class="modal fade" id="modalEditarEquipamento" tabindex="-1" aria-labelledby="modalEditarLabel" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="modalEditarLabel">Editar Equipamento</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <form id="formEditarEquipamento">
+                                <div class="modal-body">
+                                    <input type="hidden" id="editIdEquipamento">
+                                    <div class="mb-2">
+                                        <label for="editNomeEquipamento" class="form-label">Nome</label>
+                                        <input type="text" class="form-control" id="editNomeEquipamento" required>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label for="editDescricao" class="form-label">Descrição</label>
+                                        <input type="text" class="form-control" id="editDescricao" required>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label for="editQuantidade" class="form-label">Quantidade</label>
+                                        <input type="number" class="form-control" id="editQuantidade" required>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label for="editFotoEquipamento" class="form-label">Foto</label>
+                                        <input type="file" class="form-control" id="editFotoEquipamento" accept="image/*">
+                                        <img id="previewFoto" src="" alt="Foto do Equipamento" class="img-fluid mt-2" style="max-height:120px;display:none;">
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                    <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Proteção: se não estiver logado, redireciona para login
+        if (!localStorage.getItem('logado')) {
+            window.location.href = 'login.html';
+        }
+        // Proteção: se não estiver logado, redireciona para login
+        if (!localStorage.getItem('logado')) {
+            window.location.href = 'login.html';
+        }
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+            function exibirIdentificacaoLogado() {
+                let nome = localStorage.getItem('nomeUsuario') || localStorage.getItem('nomeSuporte') || 'Usuário';
+                let perfil = localStorage.getItem('perfil') || 'usuario';
+                let nivel = perfil === 'admin' ? 'Admin' : perfil.charAt(0).toUpperCase() + perfil.slice(1);
+                let avatar = nome.charAt(0).toUpperCase();
+                let html = `<span class='rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-2' style='width:32px; height:32px; font-size:18px;'>${avatar}</span>`;
+                if (perfil === 'admin') {
+                    html += `<span class='fw-bold'>Suporte: ${nome} <span class='badge bg-primary ms-1'>${nivel}</span></span>`;
+                } else {
+                    html += `<span class='fw-bold'>Usuário: ${nome}</span>`;
+                }
+                var el = document.getElementById('identificacaoLogado');
+                if (el) el.innerHTML = html;
+            }
+            exibirIdentificacaoLogado();
+        });
+    </script>
+    <script>
+        async function carregarEquipamentos() {
+            const res = await fetch('/api/equipamentos');
+            if (res.ok) {
+                const equipamentos = await res.json();
+                const div = document.getElementById('listaEquipamentos');
+                if (equipamentos.length === 0) {
+                    div.innerHTML = '<div class="text-secondary">Nenhum equipamento cadastrado.</div>';
+                    return;
+                }
+                div.innerHTML = equipamentos.map(e => `
+                    <div class="card mb-2">
+                        <div class="card-body d-flex justify-content-between align-items-center">
+                            <span style="width:100%">
+                                ${e.fotoUrl ? `<img src='${e.fotoUrl}' alt='Foto' style='max-width:100%;max-height:120px;display:block;margin-bottom:8px;'>` : ''}
+                                <b>${e.nomeEquipamento}</b> (${e.descricao}) - Qtd: ${e.quantidadeDisponivel}
+                            </span>
+                            <div>
+                                <button class="btn btn-warning btn-sm me-2" onclick="editarEquipamento(${e.idEquipamento}, '${e.nomeEquipamento.replace(/'/g, '\'')}' )">Editar <span class='fw-bold'>${e.nomeEquipamento}</span></button>
+                                <button class="btn btn-danger btn-sm" onclick="excluirEquipamento(${e.idEquipamento})">Excluir</button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+        document.getElementById('editFotoEquipamento').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    document.getElementById('previewFoto').src = evt.target.result;
+                    document.getElementById('previewFoto').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+            }
+        }
+        document.getElementById('formEquipamento').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const nome = document.getElementById('nomeEquipamento').value;
+            const descricao = document.getElementById('descricao').value;
+            const quantidade = parseInt(document.getElementById('quantidade').value);
+            const fotoInput = document.getElementById('fotoEquipamento');
+            const msgDiv = document.getElementById('feedbackEquipamento');
+            if (fotoInput.files && fotoInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    const fotoUrl = evt.target.result;
+                    fetch('/api/equipamentos', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ nomeEquipamento: nome, descricao, quantidadeDisponivel: quantidade, fotoUrl })
+                    }).then(async res => {
+                        if (res.ok) {
+                            msgDiv.innerHTML = '<span class="text-success">Equipamento adicionado com sucesso!</span>';
+                        } else {
+                            const error = await res.text();
+                            msgDiv.innerHTML = `<span class='text-danger'>Erro ao adicionar equipamento: ${error}</span>`;
+                        }
+                        carregarEquipamentos();
+                        e.target.reset();
+                        setTimeout(() => msgDiv.innerHTML = '', 3000);
+                    });
+                };
+                reader.readAsDataURL(fotoInput.files[0]);
+            } else {
+                fetch('/api/equipamentos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nomeEquipamento: nome, descricao, quantidadeDisponivel: quantidade })
+                }).then(async res => {
+                    if (res.ok) {
+                        msgDiv.innerHTML = '<span class="text-success">Equipamento adicionado com sucesso!</span>';
+                    } else {
+                        const error = await res.text();
+                        msgDiv.innerHTML = `<span class='text-danger'>Erro ao adicionar equipamento: ${error}</span>`;
+                    }
+                    carregarEquipamentos();
+                    e.target.reset();
+                    setTimeout(() => msgDiv.innerHTML = '', 3000);
+                });
+            }
+        });
+        async function excluirEquipamento(id) {
+            const res = await fetch(`/api/equipamentos/${id}`, { method: 'DELETE' });
+            const msgDiv = document.getElementById('feedbackEquipamento');
+            if (res.ok) {
+                msgDiv.innerHTML = '<span class="text-success">Equipamento excluído!</span>';
+            } else {
+                msgDiv.innerHTML = '<span class="text-danger">Erro ao excluir equipamento.</span>';
+            }
+            carregarEquipamentos();
+            setTimeout(() => msgDiv.innerHTML = '', 3000);
+        }
+        function editarEquipamento(id, nome) {
+            fetch(`/api/equipamentos`).then(res => res.json()).then(equipamentos => {
+                const eq = equipamentos.find(e => e.idEquipamento === id);
+                if (!eq) return;
+                document.getElementById('editIdEquipamento').value = eq.idEquipamento;
+                document.getElementById('editNomeEquipamento').value = eq.nomeEquipamento;
+                document.getElementById('editDescricao').value = eq.descricao;
+                document.getElementById('editQuantidade').value = eq.quantidadeDisponivel;
+                if (eq.fotoUrl) {
+                    document.getElementById('previewFoto').src = eq.fotoUrl;
+                    document.getElementById('previewFoto').style.display = 'block';
+                } else {
+                    document.getElementById('previewFoto').style.display = 'none';
+                }
+                document.getElementById('modalEditarLabel').innerText = `Editar Equipamento: ${nome}`;
+                var modal = new bootstrap.Modal(document.getElementById('modalEditarEquipamento'));
+                modal.show();
+            });
+        }
+        document.getElementById('formEditarEquipamento').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const id = document.getElementById('editIdEquipamento').value;
+            const nome = document.getElementById('editNomeEquipamento').value;
+            const descricao = document.getElementById('editDescricao').value;
+            const quantidade = document.getElementById('editQuantidade').value;
+            let fotoUrl = document.getElementById('previewFoto').src;
+            if (fotoUrl && fotoUrl.startsWith(window.location.origin)) fotoUrl = '';
+            await fetch(`/api/equipamentos/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nomeEquipamento: nome, descricao, quantidadeDisponivel: quantidade, fotoUrl })
+            });
+            var modal = bootstrap.Modal.getInstance(document.getElementById('modalEditarEquipamento'));
+            modal.hide();
+            carregarEquipamentos();
+        });
+        carregarEquipamentos();
+    </script>
+    <script>
+        // Proteção de acesso por perfil
+        document.addEventListener('DOMContentLoaded', function() {
+            const perfil = localStorage.getItem('perfil');
+            const paginasAdmin = ['equipamento.html', 'cadastroUsuario.html', 'suporte.html'];
+            const atual = window.location.pathname.split('/').pop();
+            const paginaAnterior = localStorage.getItem('paginaAnterior') || 'index.html';
+            if (paginasAdmin.includes(atual) && perfil !== 'admin') {
+                alert('Acesso não autorizado!');
+                window.location.href = paginaAnterior;
+            } else {
+                localStorage.setItem('paginaAnterior', atual);
+            }
+        });
+    </script>
+</body>
+</html>

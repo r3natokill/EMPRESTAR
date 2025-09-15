@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMPRESTAR - Sistema</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">EMPRESTAR</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMenu" aria-controls="navbarMenu" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMenu">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0" id="menuUsuario"></ul>
+                <div id="identificacaoLogado" class="d-flex align-items-center ms-3"></div>
+            </div>
+        </div>
+    </nav>
+    <div class="container mt-4">
+        <div id="usuarioLogado" class="mb-2"></div>
+        <h2>Bem-vindo ao sistema EMPRESTAR!</h2>
+        <p>Aqui você terá acesso às funcionalidades conforme seu perfil.</p>
+        <hr>
+        <h4 class="mt-4">Vitrine de Equipamentos</h4>
+        <div id="vitrineEquipamentos" class="row mt-2"></div>
+        <div class="mt-4">
+        <h4>Meus Empréstimos</h4>
+            <a href="chat.html" class="btn btn-primary">Abrir Chat com Suporte</a>     
+        </div>
+    <hr>
+    <div id="emprestimosUsuario" class="mt-4"></div>
+    </div>
+    <script>
+        // Menu do admin ou usuário comum
+        function renderizarMenuUsuario() {
+            const perfil = localStorage.getItem('perfil');
+            const atual = window.location.pathname.split('/').pop();
+            if (perfil === 'admin') {
+                const links = [
+                    { href: 'index.html', label: 'Página Inicial' },
+                    { href: 'emprestimo.html', label: 'Empréstimo' },
+                    { href: 'equipamento.html', label: 'Equipamento' },
+                    { href: 'chat.html', label: 'Chat com Suporte' },
+                    { href: 'cadastroUsuario.html', label: 'Cadastro Usuário' },
+                    { href: 'suporte.html', label: 'Painel do Suporte' }
+                ];
+                document.getElementById('menuUsuario').innerHTML = links.filter(l => l.href !== atual).map(l => `<li class="nav-item"><a class="nav-link" href="${l.href}">${l.label}</a></li>`).join('') + `<li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>`;
+            } else {
+                // Menu estático para usuário comum (sem Equipamento)
+                const linksUsuario = [
+                    { href: 'index.html', label: 'Página Inicial' },
+                    { href: 'emprestimo.html', label: 'Empréstimo' },
+                    { href: 'chat.html', label: 'Chat com Suporte' }
+                ];
+                document.getElementById('menuUsuario').innerHTML = linksUsuario.filter(l => l.href !== atual).map(l => `<li class="nav-item"><a class="nav-link" href="${l.href}">${l.label}</a></li>`).join('') + `<li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>`;
+            }
+        }
+    renderizarMenuUsuario();
+        renderizarMenuUsuario();
+        // Proteção: se não estiver logado, redireciona para login
+        if (!localStorage.getItem('logado')) {
+            window.location.href = 'login.html';
+        }
+
+        // Identificação logada no menu
+        function exibirIdentificacaoLogado() {
+            let nome = localStorage.getItem('nomeUsuario') || localStorage.getItem('nomeSuporte') || 'Usuário';
+            let perfil = localStorage.getItem('perfil') || 'usuario';
+            let nivel = perfil === 'admin' ? 'Admin' : perfil.charAt(0).toUpperCase() + perfil.slice(1);
+            let avatar = nome.charAt(0).toUpperCase();
+            let html = `<span class='rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-2' style='width:32px; height:32px; font-size:18px;'>${avatar}</span>`;
+            if (perfil === 'admin') {
+                html += `<span class='fw-bold'>Suporte: ${nome} <span class='badge bg-primary ms-1'>${nivel}</span></span>`;
+            } else {
+                html += `<span class='fw-bold'>Usuário: ${nome}</span>`;
+            }
+            document.getElementById('identificacaoLogado').innerHTML = html;
+        }
+    exibirIdentificacaoLogado();
+
+        // Exibe nome do usuário logado
+        async function exibirUsuarioLogado() {
+            let nome = localStorage.getItem('nomeUsuario');
+            if (!nome) {
+                // Tenta buscar do backend
+                try {
+                    const res = await fetch('/api/usuarios/me');
+                    if (res.ok) {
+                        const usuario = await res.json();
+                        nome = usuario.nome || usuario.email;
+                        localStorage.setItem('nomeUsuario', nome);
+                    }
+                } catch {}
+            }
+            document.getElementById('usuarioLogado').innerHTML = nome ? `<b>Usuário logado:</b> ${nome}` : '';
+        }
+        exibirUsuarioLogado();
+
+        async function carregarVitrine() {
+            const res = await fetch('/api/equipamentos');
+            if (res.ok) {
+                const equipamentos = await res.json();
+                const vitrine = document.getElementById('vitrineEquipamentos');
+                if (equipamentos.length === 0) {
+                    vitrine.innerHTML = '<div class="text-secondary">Nenhum equipamento disponível.</div>';
+                    return;
+                }
+                // Buscar limite do usuário
+                let limite = 3;
+                try {
+                    const resUser = await fetch('/api/usuarios/me');
+                    if (resUser.ok) {
+                        const usuario = await resUser.json();
+                        limite = usuario.limiteEmprestimoUsuario;
+                    }
+                } catch {}
+                vitrine.innerHTML = equipamentos.map(e => {
+                    let bloqueado = '';
+                    if (e.quantidadeDisponivel === 0) {
+                        bloqueado = '<span class="text-danger">Indisponível para empréstimo</span>';
+                    } else if (limite === 0) {
+                        bloqueado = '<span class="text-danger">Limite de empréstimos atingido</span>';
+                    }
+                    return `
+                    <div class="col-md-4 mb-3">
+                        <div class="card h-100 shadow-sm">
+                            <div class="card-body">
+                                ${e.fotoUrl ? `<img src='${e.fotoUrl}' alt='Foto' style='max-width:100%;max-height:120px;display:block;margin-bottom:8px;'>` : ''}
+                                <h5 class="card-title">${e.nomeEquipamento}</h5>
+                                <p class="card-text">${e.descricao}</p>
+                                <span class="badge bg-primary">Disponível: ${e.quantidadeDisponivel}</span><br>
+                                ${bloqueado}
+                                <button class="btn btn-success mt-2" onclick="window.location.href='emprestimo.html?idEquipamento=${e.idEquipamento}'" ${bloqueado ? 'disabled' : ''}>Emprestar</button>
+                            </div>
+                        </div>
+                    </div>
+                    `;
+                }).join('');
+            }
+        }
+        carregarVitrine();
+
+        // Listar empréstimos do usuário e permitir devolução
+        async function carregarEmprestimosUsuario() {
+            const res = await fetch('/api/emprestimos/usuario');
+            if (res.ok) {
+                const emprestimos = await res.json();
+                const div = document.getElementById('emprestimosUsuario');
+                div.innerHTML = `<h5>Meus Empréstimos</h5>` + emprestimos.map(e => `
+                    <div class="card mb-2">
+                        <div class="card-body">
+                            <b>Equipamento:</b> ${e.equipamento.nomeEquipamento}<br>
+                            <b>Data Empréstimo:</b> ${e.dataEmprestimo}<br>
+                            <b>Status:</b> <span class="badge bg-${e.status === 'ativo' ? 'success' : e.status === 'atrasado' ? 'danger' : 'secondary'}">${e.status}</span>
+                            ${e.status === 'ativo' ? `<button class='btn btn-warning btn-sm ms-2' onclick='devolverEmprestimo(${e.idEmprestimo})'>Devolver</button>` : ''}
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+        carregarEmprestimosUsuario();
+
+        // Função para fazer empréstimo
+        async function fazerEmprestimo(idEquipamento) {
+            const res = await fetch(`/api/emprestimos`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ idEquipamento })
+            });
+            if (res.ok) {
+                alert('Empréstimo realizado com sucesso!');
+                carregarVitrine();
+                carregarEmprestimosUsuario();
+            } else {
+                alert('Não foi possível realizar o empréstimo.');
+            }
+        }
+
+        // Função para devolver empréstimo
+        async function devolverEmprestimo(idEmprestimo) {
+            const res = await fetch(`/api/emprestimos/${idEmprestimo}/devolver`, { method: 'POST' });
+            if (res.ok) {
+                alert('Equipamento devolvido com sucesso!');
+                carregarVitrine();
+                carregarEmprestimosUsuario();
+            } else {
+                alert('Não foi possível devolver o equipamento.');
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+
+        // Proteção de acesso por perfil
+        document.addEventListener('DOMContentLoaded', function() {
+            const perfil = localStorage.getItem('perfil');
+            const paginasAdmin = ['equipamento.html', 'cadastroUsuario.html', 'suporte.html'];
+            const atual = window.location.pathname.split('/').pop();
+            const paginaAnterior = localStorage.getItem('paginaAnterior') || 'index.html';
+            if (paginasAdmin.includes(atual) && perfil !== 'admin') {
+                alert('Acesso não autorizado!');
+                window.location.href = paginaAnterior;
+            } else {
+                localStorage.setItem('paginaAnterior', atual);
+            }
+        });
+    </script>
+</body>
+</html>

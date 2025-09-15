@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suporte Chat - EMPRESTAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f7f8fa; }
+        .navbar { box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        .chat-user-list { display: flex; flex-direction: column; gap: 8px; }
+        .chat-card { border-radius: 12px; border: 1px solid #e3e3e3; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+        .chat-msg { padding: 8px 14px; border-radius: 10px; margin-bottom: 8px; font-size: 15px; }
+        .chat-msg.suporte { background: #e1ffc7; border: 1px solid #b2e59c; text-align: right; }
+        .chat-msg.usuario { background: #f1f0f0; border: 1px solid #ddd; text-align: left; }
+        .chat-header { font-weight: bold; font-size: 18px; margin-bottom: 10px; }
+        @media (max-width: 900px) {
+            .container, .container-fluid { padding: 0 2px; }
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">EMPRESTAR</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMenu" aria-controls="navbarMenu" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMenu">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0" id="menuUsuario">
+                </ul>
+                <div id="identificacaoLogado" class="d-flex align-items-center ms-3"></div>
+            </div>
+        </div>
+    </nav>
+    <div id="painelSuporte" style="display:none"></div>
+    <div id="painelUsuario" style="display:none"></div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let usuarioSelecionadoId = null;
+        let usuarioSelecionadoNome = '';
+        let usuarioSelecionadoEmail = '';
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+        function renderizarMenuUsuario() {
+            const perfil = localStorage.getItem('perfil');
+            const atual = window.location.pathname.split('/').pop();
+            let links;
+            if (perfil === 'admin') {
+                links = [
+                    { href: 'index.html', label: 'Página Inicial' },
+                    { href: 'emprestimo.html', label: 'Empréstimo' },
+                    { href: 'equipamento.html', label: 'Equipamento' },
+                    { href: 'chat.html', label: 'Chat com Suporte' },
+                    { href: 'cadastroUsuario.html', label: 'Cadastro Usuário' },
+                    { href: 'suporte.html', label: 'Painel do Suporte' }
+                ];
+            } else {
+                links = [
+                    { href: 'index.html', label: 'Página Inicial' },
+                    { href: 'emprestimo.html', label: 'Empréstimo' },
+                    { href: 'chat.html', label: 'Chat com Suporte' }
+                ];
+            }
+            document.getElementById('menuUsuario').innerHTML = links.filter(l => l.href !== atual).map(l => `<li class="nav-item"><a class="nav-link" href="${l.href}">${l.label}</a></li>`).join('') + `<li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>`;
+        }
+        function exibirPainelSuporte() {
+            document.getElementById('painelSuporte').style.display = 'block';
+            document.getElementById('painelUsuario').style.display = 'none';
+            document.getElementById('painelSuporte').innerHTML = `
+                <div class='container-fluid p-0' style='height:calc(100vh - 56px);'>
+                    <div class='row g-0' style='height:100%;'>
+                        <div class='col-md-3 col-lg-3 border-end bg-white d-flex flex-column' style='height:100%; min-width:260px;'>
+                            <div class='p-4'>
+                                <h5 class='mb-3'>Usuários para Chat Privado</h5>
+                                <div id='listaUsuariosChat' class='chat-user-list'></div>
+                            </div>
+                        </div>
+                        <div class='col-md-9 col-lg-9 d-flex flex-column' style='height:100%;'>
+                            <div class='flex-grow-1 d-flex flex-column justify-content-end' style='padding:12px 0 0 0;'>
+                                <div id='chatBoxSuporte' class='p-3 bg-white chat-card' style='overflow-y:auto; min-height:340px; max-height:calc(100vh - 120px);'></div>
+                            </div>
+                            <form id='chatFormSuporte' class='d-flex align-items-center p-2 bg-light border-top' style='gap:8px; max-width:100%;'>
+                                <input type='file' id='imagemInputSuporte' accept='image/*' class='form-control' style='max-width:120px;' />
+                                <textarea class='form-control' id='mensagemSuporte' rows='1' placeholder='Digite sua mensagem...' style='resize:none; min-height:36px;'></textarea>
+                                <button type='submit' class='btn btn-success' style='min-width:80px;'>Enviar</button>
+                                <input type='text' id='buscaMensagemSuporte' class='form-control' placeholder='Buscar mensagem...' style='max-width:140px;' />
+                            </form>
+                        </div>
+                    </div>
+                </div>`;
+            // Carregar lista de usuários liberados para chat privado
+            fetch('/api/usuarios/liberados').then(res => res.json()).then(usuarios => {
+                document.getElementById('listaUsuariosChat').innerHTML = usuarios.map(u => `<button class='btn btn-outline-primary m-1' onclick='abrirChatPrivado(${u.idUsuario}, \"${u.nome}\", \"${u.email}\")'>${u.nome} (${u.email})</button>`).join('');
+            });
+        }
+        function exibirPainelUsuario() {
+            document.getElementById('painelSuporte').style.display = 'none';
+            document.getElementById('painelUsuario').style.display = 'block';
+            document.getElementById('painelUsuario').innerHTML = `
+                <div class='container-fluid p-0' style='height:calc(100vh - 56px);'>
+                    <div class='row g-0' style='height:100%;'>
+                        <div id='statusSuporte' class='col-md-3 col-lg-3 border-end bg-white d-flex flex-column justify-content-center align-items-center' style='height:100%; min-width:260px;'>
+                            <div class='p-4 text-center'>
+                                <div class='mb-2'>
+                                    <span class='rounded-circle bg-primary text-white d-flex align-items-center justify-content-center' style='width:48px; height:48px; font-size:24px; margin:auto;'>S</span>
+                                </div>
+                                <div class='fw-bold' id='nomeSuporteStatus'>Suporte (Admin)</div>
+                                <div id='statusOnlineSuporte' class='mt-2'>
+                                    <span class='badge bg-success'>Online</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class='col-md-9 col-lg-9 d-flex flex-column' style='height:100%;'>
+                            <div class='flex-grow-1 d-flex flex-column justify-content-end' style='padding:12px 0 0 0;'>
+                                <div id='chatBoxUsuario' class='p-3 bg-white chat-card' style='overflow-y:auto; border-radius:12px; border:1px solid #eee; min-height:340px; max-height:calc(100vh - 120px);'></div>
+                            </div>
+                            <div class='d-flex align-items-center p-2 bg-light border-top' style='gap:8px;'>
+                                <input type='file' id='imagemInputUsuario' accept='image/*' class='form-control' style='max-width:120px;' />
+                                <textarea class='form-control' id='mensagemUsuario' rows='1' placeholder='Digite sua mensagem...' style='resize:none; min-height:36px;'></textarea>
+                                <button type='submit' class='btn btn-success' style='min-width:80px;' id='btnEnviarUsuario'>Enviar</button>
+                                <input type='text' id='buscaMensagemUsuario' class='form-control' placeholder='Buscar mensagem...' style='max-width:140px;' />
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+        }
+        async function carregarUsuariosLiberados() {
+            try {
+                const res = await fetch('/api/usuarios/liberados');
+                if (!res.ok) throw new Error('Erro ao buscar usuários liberados');
+                const usuarios = await res.json();
+                const lista = document.getElementById('listaUsuariosChat');
+                if (!lista) return;
+                if (usuarios.length === 0) {
+                    lista.innerHTML = '<span class="text-danger">Nenhum usuário liberado para chat privado.</span>';
+                } else {
+                    lista.innerHTML = usuarios.map(u => `<button class='btn btn-outline-primary m-1' onclick='abrirChatPrivado(${u.idUsuario}, \"${u.nome}\", \"${u.email}\")'>${u.nome} (${u.email})</button>`).join('');
+                }
+            } catch (err) {
+                document.getElementById('listaUsuariosChat').innerHTML = `<span class='text-danger'>Erro ao carregar usuários: ${err.message}</span>`;
+            }
+        }
+        function abrirChatPrivado(idUsuario, nomeUsuario, emailUsuario) {
+            usuarioSelecionadoId = idUsuario;
+            usuarioSelecionadoNome = nomeUsuario;
+            usuarioSelecionadoEmail = emailUsuario;
+            atualizarMensagensPrivadas();
+        }
+        function atualizarMensagensPrivadas() {
+            fetch(`/api/chat-privado/${usuarioSelecionadoId}/${localStorage.getItem('idSuporte')}`)
+                .then(res => res.ok ? res.json() : [])
+                .then(mensagens => {
+                    document.getElementById('chatBoxSuporte').innerHTML = `<div class='chat-header'>Chat com ${usuarioSelecionadoNome} (${usuarioSelecionadoEmail})</div>` + (mensagens.length > 0 ? mensagens.map(m => {
+                        let nomeExibicao = m.identificacao || 'Desconhecido';
+                        const isSuporte = m.remetente === 'suporte';
+                        let imagemHtml = '';
+                        if (m.imagemBase64) {
+                            imagemHtml = `<img src='${m.imagemBase64}' style='max-width:120px; max-height:120px; border-radius:8px; margin-top:4px;' />`;
+                        }
+                        return `<div class='chat-msg ${isSuporte ? "suporte" : "usuario"}'>
+                            <div style='font-size:13px; color:#555;'>${nomeExibicao}</div>
+                            <div>${m.conteudo}</div>
+                            ${imagemHtml}
+                        </div>`;
+                    }).join('') : '<div class="text-secondary">Nenhuma mensagem ainda.</div>');
+                }).catch(() => {
+                    document.getElementById('chatBoxSuporte').innerHTML = '<div class="text-danger">Erro ao carregar mensagens.</div>';
+                });
+        }
+        // Usuário comum: carregar histórico e enviar mensagem para suporte padrão
+        async function carregarChatUsuario() {
+            const idSuporte = localStorage.getItem('idAdmin');
+            const idUsuario = localStorage.getItem('idUsuario');
+            if (!idSuporte || !idUsuario) return;
+            try {
+                const res = await fetch(`/api/chat-privado/${idUsuario}/${idSuporte}`);
+                const mensagens = res.ok ? await res.json() : [];
+                document.getElementById('chatBoxUsuario').innerHTML = `<div class='chat-header'>Chat com Suporte</div>` + (mensagens.length > 0 ? mensagens.map(m => {
+                    let nomeExibicao = m.identificacao || 'Desconhecido';
+                    const isSuporte = m.remetente === 'suporte';
+                    let imagemHtml = '';
+                    if (m.imagemBase64) {
+                        imagemHtml = `<img src='${m.imagemBase64}' style='max-width:120px; max-height:120px; border-radius:8px; margin-top:4px;' />`;
+                    }
+                    return `<div class='chat-msg ${isSuporte ? "suporte" : "usuario"}'>
+                        <div style='font-size:13px; color:#555;'>${nomeExibicao}</div>
+                        <div>${m.conteudo}</div>
+                        ${imagemHtml}
+                    </div>`;
+                }).join('') : '<div class="text-secondary">Nenhuma mensagem ainda.</div>');
+            } catch {
+                document.getElementById('chatBoxUsuario').innerHTML = '<div class="text-danger">Erro ao carregar mensagens.</div>';
+            }
+        }
+        // Garante que idUsuario e idAdmin estejam definidos antes de qualquer ação
+        async function garantirIdsChat() {
+            // Busca id do admin (suporte padrão)
+            let idAdmin = localStorage.getItem('idAdmin');
+            if (!idAdmin || idAdmin === 'null') {
+                try {
+                    const res = await fetch('/api/usuarios?perfil=admin');
+                    if (res.ok) {
+                        const admins = await res.json();
+                        if (admins && admins.length > 0) {
+                            idAdmin = admins[0].idUsuario;
+                            localStorage.setItem('idAdmin', idAdmin);
+                        }
+                    }
+                } catch {}
+            }
+            // Busca id do usuário logado
+            let idUsuario = localStorage.getItem('idUsuario');
+            if (!idUsuario || idUsuario === 'null') {
+                try {
+                    const res = await fetch('/api/usuarios/me');
+                    if (res.ok) {
+                        const usuario = await res.json();
+                        idUsuario = usuario.idUsuario;
+                        localStorage.setItem('idUsuario', idUsuario);
+                        if (usuario.nome) localStorage.setItem('nomeUsuario', usuario.nome);
+                        if (usuario.email) localStorage.setItem('emailUsuario', usuario.email);
+                    }
+                } catch {}
+            }
+        }
+        document.addEventListener('DOMContentLoaded', async function() {
+            await garantirIdsChat();
+            renderizarMenuUsuario();
+            const perfil = localStorage.getItem('perfil');
+            if (perfil === 'admin') {
+                exibirPainelSuporte();
+                carregarUsuariosLiberados();
+                document.getElementById('chatFormSuporte').onsubmit = async function(e) {
+                    e.preventDefault();
+                    const conteudo = document.getElementById('mensagemSuporte').value;
+                    let remetente = 'suporte';
+                    let identificacao = 'SUPORTE ' + (localStorage.getItem('nomeSuporte') || localStorage.getItem('usuario'));
+                    let imagemBase64 = '';
+                    const imagemInput = document.getElementById('imagemInputSuporte');
+                    if (imagemInput.files && imagemInput.files[0]) {
+                        const file = imagemInput.files[0];
+                        const reader = new FileReader();
+                        reader.onload = async function(evt) {
+                            imagemBase64 = evt.target.result;
+                            await enviarMensagemPrivada(conteudo, remetente, identificacao, imagemBase64);
+                        };
+                        reader.readAsDataURL(file);
+                    } else {
+                        await enviarMensagemPrivada(conteudo, remetente, identificacao, imagemBase64);
+                    }
+                };
+            } else {
+                exibirPainelUsuario();
+                carregarChatUsuario();
+                document.getElementById('btnEnviarUsuario').onclick = async function(e) {
+                    e.preventDefault();
+                    const conteudo = document.getElementById('mensagemUsuario').value;
+                    let remetente = 'usuario';
+                    let identificacao = localStorage.getItem('nomeUsuario') || 'Usuário';
+                    let imagemBase64 = '';
+                    const imagemInput = document.getElementById('imagemInputUsuario');
+                    if (imagemInput.files && imagemInput.files[0]) {
+                        const file = imagemInput.files[0];
+                        const reader = new FileReader();
+                        reader.onload = async function(evt) {
+                            imagemBase64 = evt.target.result;
+                            await enviarMensagemUsuario(conteudo, remetente, identificacao, imagemBase64);
+                        };
+                        reader.readAsDataURL(file);
+                    } else {
+                        await enviarMensagemUsuario(conteudo, remetente, identificacao, imagemBase64);
+                    }
+                };
+            }
+        });
+        async function enviarMensagemPrivada(conteudo, remetente, identificacao, imagemBase64) {
+            try {
+                const resEnvio = await fetch(`/api/chat-privado/${usuarioSelecionadoId}/${localStorage.getItem('idSuporte')}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ conteudo, remetente, identificacao, imagemBase64 })
+                });
+                if (resEnvio.ok) {
+                    document.getElementById('mensagemSuporte').value = '';
+                    document.getElementById('imagemInputSuporte').value = '';
+                    atualizarMensagensPrivadas();
+                } else {
+                    alert('Erro ao enviar mensagem.');
+                }
+            } catch (err) {
+                alert('Falha na requisição: ' + err);
+            }
+        }
+        async function enviarMensagemUsuario(conteudo, remetente, identificacao, imagemBase64) {
+            try {
+                const idUsuario = localStorage.getItem('idUsuario');
+                const idSuporte = localStorage.getItem('idAdmin');
+                const resEnvio = await fetch(`/api/chat-privado/${idUsuario}/${idSuporte}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ conteudo, remetente, identificacao, imagemBase64 })
+                });
+                if (resEnvio.ok) {
+                    document.getElementById('mensagemUsuario').value = '';
+                    document.getElementById('imagemInputUsuario').value = '';
+                    carregarChatUsuario();
+                } else {
+                    alert('Erro ao enviar mensagem.');
+                }
+            } catch (err) {
+                alert('Falha na requisição: ' + err);
+            }
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+            function exibirIdentificacaoLogado() {
+                let nome = localStorage.getItem('nomeUsuario') || localStorage.getItem('nomeSuporte') || 'Usuário';
+                let perfil = localStorage.getItem('perfil') || 'usuario';
+                let nivel = perfil === 'admin' ? 'Admin' : perfil.charAt(0).toUpperCase() + perfil.slice(1);
+                let avatar = nome.charAt(0).toUpperCase();
+                let html = `<span class='rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-2' style='width:32px; height:32px; font-size:18px;'>${avatar}</span>`;
+                if (perfil === 'admin') {
+                    html += `<span class='fw-bold'>Suporte: ${nome} <span class='badge bg-primary ms-1'>${nivel}</span></span>`;
+                } else {
+                    html += `<span class='fw-bold'>Usuário: ${nome}</span>`;
+                }
+                var el = document.getElementById('identificacaoLogado');
+                if (el) el.innerHTML = html;
+            }
+            exibirIdentificacaoLogado();
+        });
+        // Proteção de acesso por perfil
+        document.addEventListener('DOMContentLoaded', function() {
+            const perfil = localStorage.getItem('perfil');
+            const paginasAdmin = ['equipamento.html', 'cadastroUsuario.html', 'suporte.html'];
+            const atual = window.location.pathname.split('/').pop();
+            const paginaAnterior = localStorage.getItem('paginaAnterior') || 'index.html';
+            if (paginasAdmin.includes(atual) && perfil !== 'admin') {
+                alert('Acesso não autorizado!');
+                window.location.href = paginaAnterior;
+            } else {
+                localStorage.setItem('paginaAnterior', atual);
+            }
+        });
+    </script>
+</body>
+</html>
