@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Painel do Suporte - EMPRESTAR</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="css/theme.css" rel="stylesheet">
 </head>
-<body class="bg-light">
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark shadow-sm">
         <div class="container-fluid">
             <a class="navbar-brand" href="index.html">EMPRESTAR</a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMenu" aria-controls="navbarMenu" aria-expanded="false" aria-label="Toggle navigation">
@@ -27,8 +29,8 @@
             </div>
         </div>
     </nav>
-    <div class="container mt-4">
-        <h2>Painel do Suporte</h2>
+    <div class="container py-5">
+        <h2 class="section-title mb-4">Painel do Suporte</h2>
         <ul class="nav nav-tabs mb-3" id="dashboardTabs">
             <li class="nav-item"><a class="nav-link active" id="tab-dashboard" href="#" onclick="mostrarAba('dashboard')">Dashboard do Admin</a></li>
             <li class="nav-item"><a class="nav-link" id="tab-aprovacao" href="#" onclick="mostrarAba('aprovacao')">Empréstimos para Aprovar</a></li>
@@ -36,20 +38,16 @@
             <li class="nav-item"><a class="nav-link" id="tab-relatorio" href="#" onclick="mostrarAba('relatorio')">Relatório Geral de Empréstimos</a></li>
         </ul>
         <div id="dashboard" class="mb-4"></div>
-    <div id="painelSolicitacoes" class="mb-4" style="display:none;"></div>
-    <div id="painelDevolucao" class="mb-4" style="display:none;"></div>
-    <div id="relatorios" style="display:none;"></div>
-    <div id="filtrosPesquisa" class="mb-4" style="display:none;"></div>
-    <div id="perfilUsuarioBox" class="mb-4"></div>
+        <div id="painelSolicitacoes" class="mb-4 d-none"></div>
+        <div id="painelDevolucao" class="mb-4 d-none"></div>
+        <div id="relatorios" class="d-none"></div>
+        <div id="filtrosPesquisa" class="mb-4 d-none"></div>
+        <div id="perfilUsuarioBox" class="mb-4"></div>
         <div id="chat"></div>
     <!-- <div id="painelUsuarios" class="mb-4"></div> -->
         <!-- Conteúdo dinâmico conforme nível de acesso -->
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Removido JS que sobrescrevia o menu e apagava o identificador
-    // ...existing code...
-
         // Identificação logada no menu
         document.addEventListener('DOMContentLoaded', function() {
             function exibirIdentificacaoLogado() {
@@ -70,16 +68,86 @@
         });
     </script>
     <script>
+        function capitalizar(str) {
+            if (!str) return '';
+            return str.charAt(0).toUpperCase() + str.slice(1);
+        }
+
+        function construirData(dataValor) {
+            if (!dataValor) return null;
+            if (Array.isArray(dataValor)) {
+                const [ano, mes = 1, dia = 1, hora = 0, minuto = 0, segundo = 0, nano = 0] = dataValor;
+                const millis = Math.floor(nano / 1_000_000);
+                return new Date(ano, mes - 1, dia, hora, minuto, segundo, millis);
+            }
+            if (typeof dataValor === 'string') {
+                const dataIso = new Date(dataValor);
+                if (!Number.isNaN(dataIso.getTime())) return dataIso;
+                const parteData = dataValor.split('T')[0];
+                if (parteData) {
+                    const [ano, mes, dia] = parteData.split('-');
+                    if (ano && mes && dia) {
+                        return new Date(parseInt(ano, 10), parseInt(mes, 10) - 1, parseInt(dia, 10));
+                    }
+                }
+            }
+            return null;
+        }
+
+        function formatarDataHoraBr(dataStr) {
+            const data = construirData(dataStr);
+            if (!data) {
+                if (Array.isArray(dataStr)) return dataStr.join('/');
+                return dataStr || '—';
+            }
+            const diaSemana = capitalizar(data.toLocaleDateString('pt-BR', { weekday: 'long' }));
+            const dia = data.toLocaleDateString('pt-BR', { day: '2-digit' });
+            const mes = capitalizar(data.toLocaleDateString('pt-BR', { month: 'long' }));
+            const ano = data.getFullYear();
+            const hora = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            return `${diaSemana}, ${dia} de ${mes} de ${ano} às ${hora}`;
+        }
+
+        function formatarDataSimplesBr(dataStr) {
+            const data = construirData(dataStr);
+            if (!data) {
+                if (Array.isArray(dataStr)) {
+                    const [ano, mes = '', dia = ''] = dataStr;
+                    return `${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${ano}`;
+                }
+                if (typeof dataStr === 'string' && dataStr.includes('T')) {
+                    const [ano, mes, dia] = dataStr.split('T')[0].split('-');
+                    if (ano && mes && dia) return `${dia}/${mes}/${ano}`;
+                }
+                return dataStr || '—';
+            }
+            const dia = data.toLocaleDateString('pt-BR', { day: '2-digit' });
+            const mes = data.toLocaleDateString('pt-BR', { month: '2-digit' });
+            const ano = data.getFullYear();
+            return `${dia}/${mes}/${ano}`;
+        }
+
         // Controle de abas do dashboard
         function mostrarAba(aba) {
-            const dashboardEl = document.getElementById('dashboard');
-            if (dashboardEl) dashboardEl.style.display = aba === 'dashboard' ? '' : 'none';
-            const painelSolicitacoesEl = document.getElementById('painelSolicitacoes');
-            if (painelSolicitacoesEl) painelSolicitacoesEl.style.display = aba === 'aprovacao' ? '' : 'none';
-            const painelDevolucaoEl = document.getElementById('painelDevolucao');
-            if (painelDevolucaoEl) painelDevolucaoEl.style.display = aba === 'devolucao' ? '' : 'none';
-            const relatoriosEl = document.getElementById('relatorios');
-            if (relatoriosEl) relatoriosEl.style.display = aba === 'relatorio' ? '' : 'none';
+            const secoes = {
+                dashboard: 'dashboard',
+                aprovacao: 'painelSolicitacoes',
+                devolucao: 'painelDevolucao',
+                relatorio: 'relatorios'
+            };
+
+            Object.entries(secoes).forEach(([chave, id]) => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.classList.toggle('d-none', chave !== aba);
+                }
+            });
+
+            const filtros = document.getElementById('filtrosPesquisa');
+            if (filtros) {
+                filtros.classList.toggle('d-none', aba !== 'relatorio');
+            }
+
             const tabDashboard = document.getElementById('tab-dashboard');
             if (tabDashboard) tabDashboard.classList.toggle('active', aba === 'dashboard');
             const tabAprovacao = document.getElementById('tab-aprovacao');
@@ -88,6 +156,12 @@
             if (tabDevolucao) tabDevolucao.classList.toggle('active', aba === 'devolucao');
             const tabRelatorio = document.getElementById('tab-relatorio');
             if (tabRelatorio) tabRelatorio.classList.toggle('active', aba === 'relatorio');
+
+            if (aba === 'relatorio') {
+                exibirFiltroRelatorio();
+            } else {
+                esconderFiltroRelatorio();
+            }
         }
         // Inicializa na aba dashboard
         mostrarAba('dashboard');
@@ -98,7 +172,7 @@
                 if (res.ok) {
                     const solicitacoes = await res.json();
                     if (solicitacoes.length === 0) {
-                        document.getElementById('painelSolicitacoes').innerHTML = `<h5>Solicitações de Empréstimo Pendentes</h5><div class='text-secondary'>Nenhuma solicitação pendente.</div>`;
+                        document.getElementById('painelSolicitacoes').innerHTML = `<h5 class='section-title fs-5 mb-3'>Solicitações de Empréstimo Pendentes</h5><div class='alert alert-secondary mb-0'>Nenhuma solicitação pendente.</div>`;
                         return;
                     }
                     // Buscar dados completos de usuário e equipamento
@@ -118,7 +192,7 @@
                         return { ...s, usuario, equipamento };
                     });
                     const solicitacoesCompletas = await Promise.all(promises);
-                    document.getElementById('painelSolicitacoes').innerHTML = `<h5>Solicitações de Empréstimo Pendentes</h5>` +
+                    document.getElementById('painelSolicitacoes').innerHTML = `<h5 class='section-title fs-5 mb-3'>Solicitações de Empréstimo Pendentes</h5>` +
                         solicitacoesCompletas.map(s => `
                             <div class='card mb-2'>
                                 <div class='card-body'>
@@ -226,42 +300,60 @@
             };
         }
         // Proteção: se não estiver logado, redireciona para login
-        // Proteção: se não estiver logado, redireciona para login
         if (!localStorage.getItem('logado')) {
             window.location.href = 'login.html';
-        }
-        // Exibe o menu Cadastro Usuário apenas para admin
-        if (localStorage.getItem('perfil') === 'admin') {
-            const linkCadastroUsuario = document.getElementById('linkCadastroUsuario');
-            if (linkCadastroUsuario) {
-                linkCadastroUsuario.style.display = 'block';
-            }
         }
         function logout() {
             localStorage.clear();
             window.location.href = 'login.html';
         }
 
+        async function atualizarStatusEmprestimos() {
+            try {
+                await fetch('/api/emprestimos/atualizar-atrasados', { method: 'POST' });
+            } catch (erro) {
+                console.warn('Falha ao atualizar status de empréstimos:', erro);
+            }
+        }
+
         // Painel de devolução para suporte
         async function carregarPainelDevolucao() {
             if (localStorage.getItem('perfil') === 'admin' || localStorage.getItem('perfil') === 'atendente') {
+                await atualizarStatusEmprestimos();
                 const res = await fetch('/api/emprestimos');
                 if (res.ok) {
                     const emprestimos = await res.json();
                     const ativos = emprestimos.filter(e => e.status === 'ativo' && e.idEmprestimo);
                     let ids = ativos.map(e => e.idEmprestimo).join(', ');
-                    document.getElementById('painelDevolucao').innerHTML = `<h5>Devolução de Equipamentos</h5><div class='mb-2 text-info'>IDs de empréstimos ativos: ${ids || 'Nenhum'}</div>` + ativos.map(e => `
-                        <div class='card mb-2'>
-                            <div class='card-body'>
-                                <b>ID Empréstimo:</b> ${e.idEmprestimo}<br>
-                                <b>Usuário:</b> ${e.usuario && e.usuario.nome ? e.usuario.nome : 'Desconhecido'} (ID: ${e.usuario && e.usuario.idUsuario ? e.usuario.idUsuario : 'N/A'})<br>
-                                <b>Equipamento:</b> ${e.equipamento && e.equipamento.nomeEquipamento ? e.equipamento.nomeEquipamento : 'Desconhecido'} (ID: ${e.equipamento && e.equipamento.idEquipamento ? e.equipamento.idEquipamento : 'N/A'})<br>
-                                <b>Data Empréstimo:</b> ${e.dataEmprestimo || ''}<br>
-                                <b>Status:</b> ${e.status}<br>
-                                <button class='btn btn-warning btn-sm mt-2' onclick='devolverEmprestimoSuporte(${e.idEmprestimo})'>Marcar como Devolvido</button>
+                    document.getElementById('painelDevolucao').innerHTML = `<h5 class='section-title fs-5 mb-3'>Devolução de Equipamentos</h5><div class='alert alert-info'>IDs de empréstimos ativos: ${ids || 'Nenhum'}</div>` + ativos.map(e => {
+                        const nomeUsuario = e.usuario && e.usuario.nome ? e.usuario.nome : 'Desconhecido';
+                        const idUsuario = e.usuario && e.usuario.idUsuario ? e.usuario.idUsuario : 'N/A';
+                        const nomeEquip = e.equipamento && e.equipamento.nomeEquipamento ? e.equipamento.nomeEquipamento : 'Desconhecido';
+                        const idEquip = e.equipamento && e.equipamento.idEquipamento ? e.equipamento.idEquipamento : 'N/A';
+                        const dataRetirada = formatarDataHoraBr(e.dataEmprestimo);
+                        const dataPrevista = e.dataPrevistaDevolucao ? formatarDataSimplesBr(e.dataPrevistaDevolucao) : '<span class="text-muted">Não informada</span>';
+                        const dataDevolucao = e.dataDevolucao ? formatarDataSimplesBr(e.dataDevolucao) : '<span class="text-warning">Aguardando devolução</span>';
+                        const atrasado = e.status === 'atrasado';
+                        return `
+                            <div class='card mb-3'>
+                                <div class='card-body'>
+                                    <div class='d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3'>
+                                        <div>
+                                            <div class='fw-semibold'>${nomeUsuario}</div>
+                                            <small class='text-muted'>Usuário #${idUsuario}</small>
+                                        </div>
+                                        <span class='badge bg-${atrasado ? 'danger' : 'warning'} text-dark text-uppercase'>${e.status}</span>
+                                    </div>
+                                    <div class='mb-2'><b>Equipamento:</b> ${nomeEquip} <small class='text-muted'>(ID: ${idEquip})</small></div>
+                                    <div class='mb-2'><b>Retirado em:</b> ${dataRetirada}</div>
+                                    <div class='mb-2'><b>Devolução prevista:</b> ${dataPrevista}</div>
+                                    <div class='mb-2'><b>Devolução registrada:</b> ${dataDevolucao}</div>
+                                    ${atrasado ? '<div class="mb-2 text-danger">Em atraso – priorize esta devolução.</div>' : ''}
+                                    <button class='btn btn-warning w-100 w-md-auto' onclick='devolverEmprestimoSuporte(${e.idEmprestimo})'>Marcar como Devolvido</button>
+                                </div>
                             </div>
-                        </div>
-                    `).join('');
+                        `;
+                    }).join('');
                 }
             }
         }
@@ -270,55 +362,46 @@
         // Exibe o filtro de pesquisa apenas na aba Relatório Geral de Empréstimos
         function exibirFiltroRelatorio() {
             if (localStorage.getItem('perfil') === 'admin' || localStorage.getItem('perfil') === 'atendente') {
-                document.getElementById('filtrosPesquisa').innerHTML = `
-                    <h5>Filtros de Pesquisa</h5>
-                    <input type='text' class='form-control mb-2' id='filtroUsuario' placeholder='Pesquisar por usuário...'>
-                    <button class='btn btn-secondary' onclick='filtrarRelatorio()'>Filtrar</button>
+                const filtros = document.getElementById('filtrosPesquisa');
+                if (!filtros) return;
+                filtros.innerHTML = `
+                    <h5 class='section-title fs-5 mb-3'>Filtros de Pesquisa</h5>
+                    <div class='row g-3 align-items-end'>
+                        <div class='col-md-8'>
+                            <label for='filtroUsuario' class='form-label'>Usuário</label>
+                            <input type='text' class='form-control' id='filtroUsuario' placeholder='Pesquisar por nome ou e-mail...'>
+                        </div>
+                        <div class='col-md-4'>
+                            <div class='d-grid d-md-flex justify-content-md-end'>
+                                <button class='btn btn-primary w-100 w-md-auto' onclick='filtrarRelatorio()'>Filtrar</button>
+                            </div>
+                        </div>
+                    </div>
                 `;
-                document.getElementById('filtrosPesquisa').style.display = '';
+                filtros.classList.remove('d-none');
             }
         }
         function esconderFiltroRelatorio() {
-            document.getElementById('filtrosPesquisa').style.display = 'none';
-        }
-        // Função mostrarAba corrigida para exibir filtro só na aba de relatório
-        function mostrarAba(aba) {
-            const dashboardEl = document.getElementById('dashboard');
-            if (dashboardEl) dashboardEl.style.display = aba === 'dashboard' ? '' : 'none';
-            const painelSolicitacoesEl = document.getElementById('painelSolicitacoes');
-            if (painelSolicitacoesEl) painelSolicitacoesEl.style.display = aba === 'aprovacao' ? '' : 'none';
-            const painelDevolucaoEl = document.getElementById('painelDevolucao');
-            if (painelDevolucaoEl) painelDevolucaoEl.style.display = aba === 'devolucao' ? '' : 'none';
-            const relatoriosEl = document.getElementById('relatorios');
-            if (relatoriosEl) relatoriosEl.style.display = aba === 'relatorio' ? '' : 'none';
-            const tabDashboard = document.getElementById('tab-dashboard');
-            if (tabDashboard) tabDashboard.classList.toggle('active', aba === 'dashboard');
-            const tabAprovacao = document.getElementById('tab-aprovacao');
-            if (tabAprovacao) tabAprovacao.classList.toggle('active', aba === 'aprovacao');
-            const tabDevolucao = document.getElementById('tab-devolucao');
-            if (tabDevolucao) tabDevolucao.classList.toggle('active', aba === 'devolucao');
-            const tabRelatorio = document.getElementById('tab-relatorio');
-            if (tabRelatorio) tabRelatorio.classList.toggle('active', aba === 'relatorio');
-            // Exibe filtro só na aba de relatório
-            if (aba === 'relatorio') {
-                exibirFiltroRelatorio();
-            } else {
-                esconderFiltroRelatorio();
+            const filtros = document.getElementById('filtrosPesquisa');
+            if (filtros) {
+                filtros.classList.add('d-none');
             }
         }
-        // Inicializa na aba dashboard
-        mostrarAba('dashboard');
 
         // Relatórios de empréstimos removidos: só aparecem ao pesquisar por usuário
-        document.getElementById('relatorios').innerHTML = '';
+    document.getElementById('relatorios').innerHTML = '';
+    carregarRelatorios();
 
         // Filtro de relatório + exibição de perfil do usuário pesquisado
         async function filtrarRelatorio() {
             const filtro = document.getElementById('filtroUsuario').value.trim().toLowerCase();
             if (!filtro) {
                 document.getElementById('perfilUsuarioBox').innerHTML = '';
-                document.getElementById('relatorios').style.display = '';
-                carregarRelatorios();
+                const relatoriosEl = document.getElementById('relatorios');
+                if (relatoriosEl) {
+                    relatoriosEl.classList.remove('d-none');
+                }
+                await carregarRelatorios();
                 return;
             }
             // Buscar usuário liberado
@@ -329,9 +412,13 @@
                 usuario = usuarios.find(u => u.status === 'liberado' && (u.nome.toLowerCase().includes(filtro) || u.email.toLowerCase().includes(filtro)));
             }
             if (!usuario) {
-                document.getElementById('perfilUsuarioBox').innerHTML = `<div class='alert alert-warning'>Usuário não encontrado ou não liberado.</div>`;
-                document.getElementById('relatorios').innerHTML = '';
-                document.getElementById('relatorios').style.display = '';
+            await atualizarStatusEmprestimos();
+            const resEmprestimos = await fetch(`/api/emprestimos`);
+                const relatoriosEl = document.getElementById('relatorios');
+                if (relatoriosEl) {
+                    relatoriosEl.innerHTML = '';
+                    relatoriosEl.classList.remove('d-none');
+                }
                 return;
             }
             // Exibir box de perfil
@@ -351,25 +438,87 @@
             if (resEmprestimos.ok) {
                 const emprestimos = await resEmprestimos.json();
                 const emprestimosUsuario = emprestimos.filter(e => e.usuario && e.usuario.idUsuario == usuario.idUsuario);
-                document.getElementById('relatorios').style.display = '';
+                const relatoriosEl = document.getElementById('relatorios');
+                if (relatoriosEl) relatoriosEl.classList.remove('d-none');
                 if (emprestimosUsuario.length === 0) {
                     document.getElementById('relatorios').innerHTML = `<div class='alert alert-secondary'>Nenhum empréstimo encontrado para este usuário.</div>`;
                 } else {
-                    document.getElementById('relatorios').innerHTML = `<h5>Empréstimos do Usuário</h5>` + emprestimosUsuario.map(e => `
-                        <div class='card mb-2'>
-                            <div class='card-body'>
-                                <b>ID do Empréstimo:</b> ${e.idEmprestimo}<br>
-                                <b>ID do Usuário:</b> ${e.usuario && e.usuario.idUsuario ? e.usuario.idUsuario : '-'}<br>
-                                <b>Equipamento:</b> ${e.equipamento.nomeEquipamento}<br>
-                                <b>Data Empréstimo:</b> ${e.dataEmprestimo || '-'}<br>
-                                <b>Data Devolução:</b> ${e.dataDevolucao || '-'}<br>
-                                <b>Status:</b> <span class='badge bg-${e.status === 'ativo' ? 'success' : e.status === 'atrasado' ? 'danger' : 'secondary'}'>${e.status}</span>
+                    document.getElementById('relatorios').innerHTML = `<div class='highlight-box mb-3'><h5 class='section-title fs-5'>Empréstimos do Usuário</h5></div>` + emprestimosUsuario.map(e => {
+                        const statusClass = e.status === 'ativo' ? 'success' : e.status === 'atrasado' ? 'danger' : 'secondary';
+                        const dataPrevista = e.dataPrevistaDevolucao ? formatarDataSimplesBr(e.dataPrevistaDevolucao) : '—';
+                        return `
+                            <div class='card mb-3'>
+                                <div class='card-body'>
+                                    <div class='d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2'>
+                                        <div>
+                                            <div class='fw-semibold'>ID do Empréstimo: ${e.idEmprestimo}</div>
+                                            <small class='text-muted'>Usuário #${e.usuario && e.usuario.idUsuario ? e.usuario.idUsuario : '-'}</small>
+                                        </div>
+                                        <span class='badge bg-${statusClass} text-uppercase'>${e.status}</span>
+                                    </div>
+                                    <div><b>Equipamento:</b> ${e.equipamento.nomeEquipamento}</div>
+                                    <div><b>Retirado em:</b> ${formatarDataHoraBr(e.dataEmprestimo)}</div>
+                                    <div><b>Devolução prevista:</b> ${dataPrevista}</div>
+                                    <div><b>Devolução registrada:</b> ${e.dataDevolucao ? formatarDataSimplesBr(e.dataDevolucao) : '—'}</div>
+                                </div>
                             </div>
-                        </div>
-                    `).join('');
+                        `;
+                    }).join('');
                 }
             } else {
-                document.getElementById('relatorios').innerHTML = `<div class='alert alert-danger'>Erro ao buscar empréstimos do usuário.</div>`;
+                const relatoriosEl = document.getElementById('relatorios');
+                if (relatoriosEl) {
+                    relatoriosEl.innerHTML = `<div class='alert alert-danger'>Erro ao buscar empréstimos do usuário.</div>`;
+                    relatoriosEl.classList.remove('d-none');
+                }
+            }
+        }
+
+        async function carregarRelatorios() {
+            const relatoriosEl = document.getElementById('relatorios');
+            if (!relatoriosEl) return;
+            if (localStorage.getItem('perfil') !== 'admin' && localStorage.getItem('perfil') !== 'atendente') {
+                relatoriosEl.innerHTML = '';
+                return;
+            }
+            try {
+                await atualizarStatusEmprestimos();
+                const res = await fetch('/api/emprestimos');
+                if (!res.ok) {
+                    relatoriosEl.innerHTML = `<div class='alert alert-danger'>Não foi possível carregar o histórico de empréstimos.</div>`;
+                    relatoriosEl.classList.remove('d-none');
+                    return;
+                }
+                const emprestimos = await res.json();
+                if (!Array.isArray(emprestimos) || emprestimos.length === 0) {
+                    relatoriosEl.innerHTML = `<div class='highlight-box'><h5 class='section-title fs-5 mb-2'>Histórico de Empréstimos</h5><div class='alert alert-secondary mb-0'>Nenhum registro disponível.</div></div>`;
+                    relatoriosEl.classList.remove('d-none');
+                    return;
+                }
+                relatoriosEl.classList.remove('d-none');
+                relatoriosEl.innerHTML = `<div class='highlight-box mb-3'><h5 class='section-title fs-5'>Histórico de Empréstimos</h5></div>` + emprestimos.map(e => {
+                    const statusClass = e.status === 'ativo' ? 'success' : e.status === 'atrasado' ? 'danger' : 'secondary';
+                    const nomeUsuario = e.usuario && e.usuario.nome ? e.usuario.nome : 'Usuário desconhecido';
+                    const dataPrevista = e.dataPrevistaDevolucao ? formatarDataSimplesBr(e.dataPrevistaDevolucao) : '—';
+                    return `
+                        <div class='card mb-3'>
+                            <div class='card-body'>
+                                <div class='d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2'>
+                                    <span class='fw-semibold'>${nomeUsuario}</span>
+                                    <span class='badge bg-${statusClass} text-uppercase'>${e.status}</span>
+                                </div>
+                                <div><b>ID do Empréstimo:</b> ${e.idEmprestimo || '-'}</div>
+                                <div><b>Equipamento:</b> ${e.equipamento && e.equipamento.nomeEquipamento ? e.equipamento.nomeEquipamento : '—'}</div>
+                                <div><b>Retirado em:</b> ${formatarDataHoraBr(e.dataEmprestimo)}</div>
+                                <div><b>Devolução prevista:</b> ${dataPrevista}</div>
+                                <div><b>Devolução registrada:</b> ${e.dataDevolucao ? formatarDataSimplesBr(e.dataDevolucao) : '—'}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (erro) {
+                relatoriosEl.innerHTML = `<div class='alert alert-danger'>Erro ao processar o histórico: ${erro.message}</div>`;
+                relatoriosEl.classList.remove('d-none');
             }
         }
 
@@ -399,7 +548,7 @@
                     const data = await res.json();
                     dashboardDiv.innerHTML = `
                         <div class='card shadow-lg'>
-                            <div class='card-header bg-primary text-white'>Dashboard do Admin</div>
+                            <div class='card-header brand-gradient text-white'>Dashboard do Admin</div>
                             <div class='card-body'>
                                 <div class='row mb-2'>
                                     <div class='col-md-4'><b>Total de Usuários:</b> ${data.totalUsuarios}</div>

@@ -14,10 +14,16 @@ public class SolicitacaoEmprestimoController {
     private SolicitacaoEmprestimoService service;
 
     @PostMapping("/solicitar")
-    public ResponseEntity<SolicitacaoEmprestimo> solicitar(@RequestBody SolicitacaoEmprestimo solicitacao) {
-        return ResponseEntity.ok(service.solicitar(solicitacao));
+    public ResponseEntity<?> solicitar(@RequestBody SolicitacaoEmprestimo solicitacao) {
+        try {
+            return ResponseEntity.ok(service.solicitar(solicitacao));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
+
+    // Endpoint para listar solicitações de empréstimo pendentes
     @GetMapping("/pendentes")
     public ResponseEntity<List<SolicitacaoEmprestimo>> listarPendentes() {
         return ResponseEntity.ok(service.listarPendentes());

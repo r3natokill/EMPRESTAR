@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detalhe do Equipamento - EMPRESTAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="css/theme.css" rel="stylesheet">
+    <style>
+        .produto-imagem-principal {
+            max-width: 500px;
+            max-height: 500px;
+            object-fit: contain;
+            border-radius: var(--radius-lg);
+            box-shadow: 0 18px 45px rgba(14, 37, 53, 0.12);
+        }
+        .miniatura {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-right: 8px;
+            border: 2px solid rgba(15, 36, 52, 0.12);
+            cursor: pointer;
+        }
+        .miniatura.selected {
+            border: 2px solid var(--brand-secondary);
+        }
+        .preco {
+            font-size: 1.6rem;
+            color: var(--brand-success);
+            font-weight: 700;
+        }
+        .card-produto {
+            border-radius: var(--radius-lg);
+            border: none;
+            box-shadow: var(--card-shadow);
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">EMPRESTAR</a>
+            <ul class="navbar-nav ms-auto mb-2 mb-lg-0" id="menuUsuario"></ul>
+            <div id="identificacaoLogado" class="d-flex align-items-center ms-3"></div>
+        </div>
+    </nav>
+    <div class="container mt-4">
+        <div id="detalheProduto" class="row justify-content-center"></div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Proteção: se não estiver logado, redireciona para login
+        if (!localStorage.getItem('logado')) {
+            window.location.href = 'login.html';
+        }
+        // Menu
+        function renderizarMenuUsuario() {
+            const perfil = localStorage.getItem('perfil');
+            const atual = window.location.pathname.split('/').pop();
+            const linksUsuario = [
+                { href: 'index.html', label: 'Página Inicial' },
+                { href: 'emprestimo.html', label: 'Empréstimo' },
+                { href: 'UsuarioEmprestimo.html', label: 'Meus Empréstimos' },
+                { href: 'chat.html', label: 'Chat com Suporte' }
+            ];
+            document.getElementById('menuUsuario').innerHTML = linksUsuario.filter(l => l.href !== atual).map(l => `<li class="nav-item"><a class="nav-link" href="${l.href}">${l.label}</a></li>`).join('') + `<li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>`;
+        }
+        renderizarMenuUsuario();
+        // Identificação
+        function exibirIdentificacaoLogado() {
+            let nome = localStorage.getItem('nomeUsuario') || localStorage.getItem('nomeSuporte') || 'Usuário';
+            let perfil = localStorage.getItem('perfil') || 'usuario';
+            let avatar = nome.charAt(0).toUpperCase();
+            let html = `<span class='rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-2' style='width:32px; height:32px; font-size:18px;'>${avatar}</span>`;
+            html += `<span class='fw-bold'>Usuário: ${nome}</span>`;
+            var el = document.getElementById('identificacaoLogado');
+            if (el) el.innerHTML = html;
+        }
+        exibirIdentificacaoLogado();
+        // Carregar detalhes do produto
+        async function carregarDetalheProduto() {
+            const params = new URLSearchParams(window.location.search);
+            const id = params.get('id');
+            if (!id) {
+                document.getElementById('detalheProduto').innerHTML = '<div class="alert alert-danger">Produto não encontrado.</div>';
+                return;
+            }
+            const res = await fetch('/api/equipamentos');
+            if (!res.ok) {
+                document.getElementById('detalheProduto').innerHTML = '<div class="alert alert-danger">Erro ao buscar equipamento.</div>';
+                return;
+            }
+            const lista = await res.json();
+            const produto = lista.find(e => e.idEquipamento == id);
+            if (!produto) {
+                document.getElementById('detalheProduto').innerHTML = '<div class="alert alert-danger">Equipamento não encontrado.</div>';
+                return;
+            }
+            // Imagens (fotoUrl e galeria)
+            let imagens = [];
+            if (produto.fotoUrl) imagens.push(produto.fotoUrl);
+            if (produto.galeria && Array.isArray(produto.galeria)) imagens = imagens.concat(produto.galeria);
+            if (imagens.length === 0) imagens.push('https://via.placeholder.com/320x320?text=Sem+Imagem');
+            let miniaturas = imagens.map((img, idx) => `<img src='${img}' class='miniatura${idx===0?' selected':''}' onclick='selecionarMiniatura(${idx})' id='miniatura${idx}'>`).join('');
+            document.getElementById('detalheProduto').innerHTML = `
+                <div class='col-md-5 text-center'>
+                    <img id='imagemPrincipal' src='${imagens[0]}' class='produto-imagem-principal mb-3'>
+                    <div class='d-flex justify-content-center'>${miniaturas}</div>
+                </div>
+                <div class='col-md-7'>
+                    <div class='card card-produto p-4'>
+                        <h3>${produto.nomeEquipamento}</h3>
+                        <div class='preco mb-2'>Qtd disponível: ${produto.quantidadeDisponivel}</div>
+                        <div class='mb-2'><b>Descrição:</b> ${produto.descricao || '-'}</div>
+                        <div class='mb-2'><b>Tipo:</b> ${produto.tipo || '-'}</div>
+                        <div class='mb-2'><b>Categoria:</b> ${produto.categoria || '-'}</div>
+                        <div class='mb-2'><b>ID:</b> ${produto.idEquipamento}</div>
+                        <div class='mb-2'><b>Status:</b> ${produto.quantidadeDisponivel > 0 ? '<span class="badge bg-success">Disponível</span>' : '<span class="badge bg-danger">Indisponível</span>'}</div>
+                        <button class='btn btn-success btn-lg mt-3' ${produto.quantidadeDisponivel === 0 ? 'disabled' : ''} onclick='adicionarAoCarrinhoDetalhe(${produto.idEquipamento}, "${produto.nomeEquipamento.replace(/'/g, "\'")}", ${produto.quantidadeDisponivel})'>Adicionar ao Carrinho</button>
+                        <a href='emprestimo.html' class='btn btn-outline-primary btn-lg mt-3 ms-2'>Voltar</a>
+                    </div>
+                </div>
+            `;
+            window.imagensDetalhe = imagens;
+        }
+        window.selecionarMiniatura = function(idx) {
+            document.getElementById('imagemPrincipal').src = window.imagensDetalhe[idx];
+            document.querySelectorAll('.miniatura').forEach((el, i) => {
+                if (i === idx) el.classList.add('selected');
+                else el.classList.remove('selected');
+            });
+        }
+        window.adicionarAoCarrinhoDetalhe = function(id, nome, maxDisponivel) {
+            let carrinho = JSON.parse(localStorage.getItem('carrinhoEmprestimo')) || [];
+            const idx = carrinho.findIndex(i => i.id === id);
+            if (idx >= 0) {
+                if (carrinho[idx].quantidade < maxDisponivel) {
+                    carrinho[idx].quantidade++;
+                } else {
+                    alert('Quantidade máxima disponível já está no carrinho!');
+                    return;
+                }
+            } else {
+                carrinho.push({ id, nome, quantidade: 1 });
+            }
+            localStorage.setItem('carrinhoEmprestimo', JSON.stringify(carrinho));
+            alert('Adicionado ao carrinho!');
+        }
+        carregarDetalheProduto();
+    </script>
+</body>
+</html>

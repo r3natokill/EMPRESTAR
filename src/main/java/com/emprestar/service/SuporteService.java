@@ -2,29 +2,40 @@ package com.emprestar.service;
 
 import com.emprestar.model.Suporte;
 import com.emprestar.repository.SuporteRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.stereotype.Service;
-import java.util.Optional;
 import com.emprestar.repository.UsuarioRepository;
 import com.emprestar.repository.EmprestimoRepository;
 import com.emprestar.repository.EquipamentoRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 @Service
 public class SuporteService {
-    public java.util.List<Suporte> listarTodos() {
+    private final SuporteRepository suporteRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final EmprestimoRepository emprestimoRepository;
+    private final EquipamentoRepository equipamentoRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public SuporteService(SuporteRepository suporteRepository,
+                          UsuarioRepository usuarioRepository,
+                          EmprestimoRepository emprestimoRepository,
+                          EquipamentoRepository equipamentoRepository,
+                          PasswordEncoder passwordEncoder) {
+        this.suporteRepository = suporteRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.emprestimoRepository = emprestimoRepository;
+        this.equipamentoRepository = equipamentoRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    public List<Suporte> listarTodos() {
         return suporteRepository.findAll();
     }
-    @Autowired
-    private SuporteRepository suporteRepository;
-    @Autowired
-    private UsuarioRepository usuarioRepository;
-    @Autowired
-    private EmprestimoRepository emprestimoRepository;
-    @Autowired
-    private EquipamentoRepository equipamentoRepository;
-
-    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public Suporte cadastrarSuporte(Suporte suporte) {
         suporte.setSenha(passwordEncoder.encode(suporte.getSenha()));
@@ -39,20 +50,16 @@ public class SuporteService {
         return suporteRepository.save(suporte);
     }
 
-        // Dashboard do admin
-        public java.util.Map<String, Object> dashboardAdmin() {
-            java.util.Map<String, Object> dashboard = new java.util.HashMap<>();
-            dashboard.put("totalUsuarios", usuarioRepository.count());
-            dashboard.put("totalEmprestimos", emprestimoRepository.count());
-            dashboard.put("totalEquipamentos", equipamentoRepository.count());
-            long ativos = emprestimoRepository.findAll().stream().filter(e -> "ativo".equals(e.getStatus())).count();
-            long atrasados = emprestimoRepository.findAll().stream().filter(e -> "atrasado".equals(e.getStatus())).count();
-            long devolvidos = emprestimoRepository.findAll().stream().filter(e -> "devolvido".equals(e.getStatus())).count();
-            dashboard.put("emprestimosAtivos", ativos);
-            dashboard.put("emprestimosAtrasados", atrasados);
-            dashboard.put("emprestimosDevolvidos", devolvidos);
-            long equipamentosDisponiveis = equipamentoRepository.findAll().stream().mapToLong(e -> e.getQuantidadeDisponivel() != null ? e.getQuantidadeDisponivel() : 0).sum();
-            dashboard.put("equipamentosDisponiveis", equipamentosDisponiveis);
-            return dashboard;
-        }
+    // Dashboard do admin
+    public Map<String, Object> dashboardAdmin() {
+        Map<String, Object> dashboard = new HashMap<>();
+        dashboard.put("totalUsuarios", usuarioRepository.count());
+        dashboard.put("totalEmprestimos", emprestimoRepository.count());
+        dashboard.put("totalEquipamentos", equipamentoRepository.count());
+        dashboard.put("emprestimosAtivos", emprestimoRepository.countByStatus("ativo"));
+        dashboard.put("emprestimosAtrasados", emprestimoRepository.countByStatus("atrasado"));
+        dashboard.put("emprestimosDevolvidos", emprestimoRepository.countByStatus("devolvido"));
+        dashboard.put("equipamentosDisponiveis", equipamentoRepository.sumQuantidadeDisponivel());
+        return dashboard;
+    }
 }

@@ -2,18 +2,20 @@ package com.emprestar.service;
 
 import com.emprestar.model.Usuario;
 import com.emprestar.repository.UsuarioRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import java.util.Optional;
 import java.util.List;
 
 @Service
 public class UsuarioService {
-    @Autowired
-    private UsuarioRepository usuarioRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
+        this.usuarioRepository = usuarioRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
 
     public Usuario cadastrarUsuario(Usuario usuario) {
         usuario.setSenha(passwordEncoder.encode(usuario.getSenha()));
@@ -39,18 +41,19 @@ public class UsuarioService {
         return usuarioRepository.save(usuario);
     }
 
-        // Libera usuário (apenas admin)
-        public Usuario liberarUsuario(Long idUsuario) {
-            Usuario usuario = usuarioRepository.findById(idUsuario).orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
-            usuario.setStatus("liberado");
-            return usuarioRepository.save(usuario);
-        }
+    // Libera usuário (apenas admin)
+    public Usuario liberarUsuario(Long idUsuario) {
+        Usuario usuario = usuarioRepository.findById(idUsuario)
+            .orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
+        usuario.setStatus("liberado");
+        return usuarioRepository.save(usuario);
+    }
 
-        // Excluir usuário (Negar)
-        public void excluirUsuario(Long idUsuario) {
-            if (!usuarioRepository.existsById(idUsuario)) {
-                throw new RuntimeException("Usuário não encontrado");
-            }
-            usuarioRepository.deleteById(idUsuario);
+    // Excluir usuário (Negar)
+    public void excluirUsuario(Long idUsuario) {
+        if (!usuarioRepository.existsById(idUsuario)) {
+            throw new RuntimeException("Usuário não encontrado");
         }
+        usuarioRepository.deleteById(idUsuario);
+    }
 }

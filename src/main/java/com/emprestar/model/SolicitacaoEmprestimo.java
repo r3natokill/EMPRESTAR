@@ -15,6 +15,12 @@ public class SolicitacaoEmprestimo {
     private LocalDateTime dataSolicitacao;
     private String dataDesejada;
     private String status; // pendente, aprovado, recusado
+    private Boolean termoAceito;
+    @Column(length = 120)
+    private String assinaturaTermo;
+    @Column(columnDefinition = "TEXT")
+    private String textoTermo;
+    private LocalDateTime dataAssinatura;
 
     // Getters e setters
     public Long getId() { return id; }
@@ -33,4 +39,12 @@ public class SolicitacaoEmprestimo {
     public void setDataDesejada(String dataDesejada) { this.dataDesejada = dataDesejada; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public Boolean getTermoAceito() { return termoAceito; }
+    public void setTermoAceito(Boolean termoAceito) { this.termoAceito = termoAceito; }
+    public String getAssinaturaTermo() { return assinaturaTermo; }
+    public void setAssinaturaTermo(String assinaturaTermo) { this.assinaturaTermo = assinaturaTermo; }
+    public String getTextoTermo() { return textoTermo; }
+    public void setTextoTermo(String textoTermo) { this.textoTermo = textoTermo; }
+    public LocalDateTime getDataAssinatura() { return dataAssinatura; }
+    public void setDataAssinatura(LocalDateTime dataAssinatura) { this.dataAssinatura = dataAssinatura; }
 }

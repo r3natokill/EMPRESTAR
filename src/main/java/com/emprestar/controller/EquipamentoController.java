@@ -12,19 +12,22 @@ import java.util.List;
 public class EquipamentoController {
     @PutMapping("/{id}")
     public ResponseEntity<Equipamento> editar(@PathVariable Long id, @RequestBody Equipamento equipamento) {
-        Equipamento existente = equipamentoService.buscarPorId(id);
-        existente.setNomeEquipamento(equipamento.getNomeEquipamento());
-        existente.setDescricao(equipamento.getDescricao());
-        existente.setQuantidadeDisponivel(equipamento.getQuantidadeDisponivel());
-        existente.setFotoUrl(equipamento.getFotoUrl());
-        return ResponseEntity.ok(equipamentoService.salvar(existente));
+    Equipamento existente = equipamentoService.buscarPorId(id);
+    existente.setNomeEquipamento(equipamento.getNomeEquipamento());
+    existente.setDescricao(equipamento.getDescricao());
+    existente.setTipo(equipamento.getTipo());
+    existente.setCategoria(equipamento.getCategoria());
+    existente.setQuantidadeDisponivel(equipamento.getQuantidadeDisponivel());
+    existente.setFotoUrl(equipamento.getFotoUrl());
+    existente.setGaleria(equipamento.getGaleria());
+    return ResponseEntity.ok(equipamentoService.salvar(existente));
     }
     @Autowired
     private EquipamentoService equipamentoService;
 
     @PostMapping
     public ResponseEntity<Equipamento> salvar(@RequestBody Equipamento equipamento) {
-        return ResponseEntity.ok(equipamentoService.salvar(equipamento));
+    return ResponseEntity.ok(equipamentoService.salvar(equipamento));
     }
 
     @GetMapping
@@ -32,8 +35,12 @@ public class EquipamentoController {
         return ResponseEntity.ok(equipamentoService.listarTodos());
     }
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> excluir(@PathVariable Long id) {
-        equipamentoService.excluir(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<?> excluir(@PathVariable Long id) {
+        try {
+            equipamentoService.excluir(id);
+            return ResponseEntity.noContent().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(409).body(e.getMessage());
+        }
     }
 }

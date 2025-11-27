@@ -10,6 +10,7 @@ import com.emprestar.model.Usuario;
 import com.emprestar.repository.EquipamentoRepository;
 import com.emprestar.repository.UsuarioRepository;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 @Service
 public class EmprestimoService {
@@ -20,8 +21,14 @@ public class EmprestimoService {
     @Autowired
     private UsuarioRepository usuarioRepository;
 
+    private static final int DIAS_PADRAO_DEVOLUCAO = 7;
+
+    public List<Emprestimo> listarPendentes() {
+        return emprestimoRepository.findByStatus("ativo");
+    }
+
     // Realiza empréstimo
-    public Emprestimo realizarEmprestimo(Long idUsuario, Long idEquipamento) {
+    public Emprestimo realizarEmprestimo(Long idUsuario, Long idEquipamento, LocalDate dataPrevista) {
         Usuario usuario = usuarioRepository.findById(idUsuario).orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
         Equipamento equipamento = equipamentoRepository.findById(idEquipamento).orElseThrow(() -> new RuntimeException("Equipamento não encontrado"));
         if (!usuario.getStatus().equals("liberado")) throw new RuntimeException("Usuário não está liberado");
@@ -34,10 +41,13 @@ public class EmprestimoService {
         equipamentoRepository.save(equipamento);
         usuarioRepository.save(usuario);
 
-        Emprestimo emprestimo = new Emprestimo();
-        emprestimo.setUsuario(usuario);
-        emprestimo.setEquipamento(equipamento);
-        emprestimo.setDataEmprestimo(LocalDateTime.now()); // Obs7
+    Emprestimo emprestimo = new Emprestimo();
+    emprestimo.setUsuario(usuario);
+    emprestimo.setEquipamento(equipamento);
+    LocalDateTime dataEmprestimo = LocalDateTime.now();
+    emprestimo.setDataEmprestimo(dataEmprestimo); // Obs7
+    LocalDateTime prazoPrevisto = calcularPrazoPrevisto(dataPrevista, dataEmprestimo);
+        emprestimo.setDataPrevistaDevolucao(prazoPrevisto);
         emprestimo.setStatus("ativo"); // Obs9
         return emprestimoRepository.save(emprestimo);
     }
@@ -46,7 +56,8 @@ public class EmprestimoService {
     public Emprestimo devolverEmprestimo(Long idEmprestimo) {
         Emprestimo emprestimo = emprestimoRepository.findById(idEmprestimo)
             .orElseThrow(() -> new RuntimeException("Empréstimo não encontrado"));
-        if (!"ativo".equals(emprestimo.getStatus())) {
+        String statusAtual = emprestimo.getStatus();
+        if (!"ativo".equals(statusAtual) && !"atrasado".equals(statusAtual)) {
             throw new RuntimeException("Empréstimo não está ativo");
         }
         emprestimo.setStatus("devolvido");
@@ -70,38 +81,58 @@ public class EmprestimoService {
         return emprestimoRepository.findAll();
     }
 
-        // Relatório: quantidade de empréstimos por usuário
-        public java.util.Map<String, Long> relatorioEmprestimosPorUsuario() {
-            List<Emprestimo> emprestimos = emprestimoRepository.findAll();
-            java.util.Map<String, Long> relatorio = new java.util.HashMap<>();
-            for (Emprestimo e : emprestimos) {
-                String nome = e.getUsuario().getNome();
-                relatorio.put(nome, relatorio.getOrDefault(nome, 0L) + 1);
-            }
-            return relatorio;
+    // Relatório: quantidade de empréstimos por usuário
+    public java.util.Map<String, Long> relatorioEmprestimosPorUsuario() {
+        List<Emprestimo> emprestimos = emprestimoRepository.findAll();
+        java.util.Map<String, Long> relatorio = new java.util.HashMap<>();
+        for (Emprestimo e : emprestimos) {
+            String nome = e.getUsuario().getNome();
+            relatorio.put(nome, relatorio.getOrDefault(nome, 0L) + 1);
         }
+        return relatorio;
+    }
 
-        // Filtro: empréstimos por usuário
-        public List<Emprestimo> listarPorUsuario(Long idUsuario) {
-            List<Emprestimo> emprestimos = emprestimoRepository.findAll();
-            List<Emprestimo> filtrados = new java.util.ArrayList<>();
-            for (Emprestimo e : emprestimos) {
-                if (e.getUsuario().getIdUsuario().equals(idUsuario)) {
-                    filtrados.add(e);
-                }
+    // Filtro: empréstimos por usuário
+    public List<Emprestimo> listarPorUsuario(Long idUsuario) {
+        List<Emprestimo> emprestimos = emprestimoRepository.findAll();
+        List<Emprestimo> filtrados = new java.util.ArrayList<>();
+        for (Emprestimo e : emprestimos) {
+            if (e.getUsuario().getIdUsuario().equals(idUsuario)) {
+                filtrados.add(e);
             }
-            return filtrados;
         }
+        return filtrados;
+    }
 
-    // Atualiza status para atrasado se data_devolucao passou do dia
+    // Atualiza status para atrasado quando o prazo previsto expira
     public void atualizarStatusAtrasados() {
         List<Emprestimo> emprestimos = emprestimoRepository.findAll();
         LocalDateTime agora = LocalDateTime.now();
         for (Emprestimo e : emprestimos) {
-            if (e.getStatus().equals("ativo") && e.getDataDevolucao() != null && e.getDataDevolucao().isBefore(agora)) {
-                e.setStatus("atrasado"); // Obs11
-                emprestimoRepository.save(e);
+            if ("ativo".equals(e.getStatus())) {
+                boolean atualizado = false;
+                LocalDateTime prazoPrevisto = e.getDataPrevistaDevolucao();
+                if (prazoPrevisto == null && e.getDataEmprestimo() != null) {
+                    prazoPrevisto = e.getDataEmprestimo().plusDays(DIAS_PADRAO_DEVOLUCAO);
+                    e.setDataPrevistaDevolucao(prazoPrevisto);
+                    atualizado = true;
+                }
+                if (prazoPrevisto != null && prazoPrevisto.isBefore(agora)) {
+                    e.setStatus("atrasado"); // Obs11
+                    atualizado = true;
+                }
+                if (atualizado) {
+                    emprestimoRepository.save(e);
+                }
             }
         }
+    }
+
+    private LocalDateTime calcularPrazoPrevisto(LocalDate dataPrevista, LocalDateTime referencia) {
+        LocalDateTime base = referencia != null ? referencia : LocalDateTime.now();
+        if (dataPrevista != null) {
+            return dataPrevista.atTime(23, 59);
+        }
+        return base.plusDays(DIAS_PADRAO_DEVOLUCAO);
     }
 }

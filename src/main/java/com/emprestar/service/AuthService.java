@@ -4,19 +4,23 @@ import com.emprestar.model.Usuario;
 import com.emprestar.model.Suporte;
 import com.emprestar.repository.UsuarioRepository;
 import com.emprestar.repository.SuporteRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import java.util.Optional;
 
 @Service
 public class AuthService {
-    @Autowired
-    private UsuarioRepository usuarioRepository;
-    @Autowired
-    private SuporteRepository suporteRepository;
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private final UsuarioRepository usuarioRepository;
+    private final SuporteRepository suporteRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public AuthService(UsuarioRepository usuarioRepository,
+                       SuporteRepository suporteRepository,
+                       PasswordEncoder passwordEncoder) {
+        this.usuarioRepository = usuarioRepository;
+        this.suporteRepository = suporteRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
 
     public Optional<Usuario> autenticarUsuario(String email, String senha) {
         Optional<Usuario> usuarioOpt = usuarioRepository.findByEmail(email);

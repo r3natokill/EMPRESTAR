@@ -9,25 +9,44 @@ import com.emprestar.repository.SolicitacaoEmprestimoRepository;
 import com.emprestar.repository.EmprestimoRepository;
 import com.emprestar.repository.EquipamentoRepository;
 import com.emprestar.repository.UsuarioRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 @Service
 public class SolicitacaoEmprestimoService {
-    @Autowired
-    private SolicitacaoEmprestimoRepository repository;
-    @Autowired
-    private EmprestimoRepository emprestimoRepository;
-    @Autowired
-    private EquipamentoRepository equipamentoRepository;
-    @Autowired
-    private UsuarioRepository usuarioRepository;
+    private final SolicitacaoEmprestimoRepository repository;
+    private final EmprestimoRepository emprestimoRepository;
+    private final EquipamentoRepository equipamentoRepository;
+    private final UsuarioRepository usuarioRepository;
+
+    public SolicitacaoEmprestimoService(SolicitacaoEmprestimoRepository repository,
+                                        EmprestimoRepository emprestimoRepository,
+                                        EquipamentoRepository equipamentoRepository,
+                                        UsuarioRepository usuarioRepository) {
+        this.repository = repository;
+        this.emprestimoRepository = emprestimoRepository;
+        this.equipamentoRepository = equipamentoRepository;
+        this.usuarioRepository = usuarioRepository;
+    }
+
+    private static final int DIAS_PADRAO_DEVOLUCAO = 7;
 
     public SolicitacaoEmprestimo solicitar(SolicitacaoEmprestimo solicitacao) {
+        if (!Boolean.TRUE.equals(solicitacao.getTermoAceito())) {
+            throw new IllegalArgumentException("Termo de responsabilidade não foi aceito.");
+        }
+        if (solicitacao.getAssinaturaTermo() == null || solicitacao.getAssinaturaTermo().trim().isEmpty()) {
+            throw new IllegalArgumentException("Assinatura do termo é obrigatória.");
+        }
         solicitacao.setStatus("pendente");
         solicitacao.setDataSolicitacao(LocalDateTime.now());
+        if (solicitacao.getDataAssinatura() == null) {
+            solicitacao.setDataAssinatura(LocalDateTime.now());
+        }
         return repository.save(solicitacao);
     }
 
@@ -39,16 +58,29 @@ public class SolicitacaoEmprestimoService {
         List<Emprestimo> emprestimos = emprestimoRepository.findAll();
         LocalDateTime agora = LocalDateTime.now();
         for (Emprestimo emp : emprestimos) {
-            if ("ativo".equals(emp.getStatus()) && emp.getDataDevolucao() != null && emp.getDataDevolucao().isBefore(agora)) {
-                emp.setStatus("atrasado");
-                emprestimoRepository.save(emp);
+            if ("ativo".equals(emp.getStatus())) {
+                boolean atualizado = false;
+                LocalDateTime prazoPrevisto = emp.getDataPrevistaDevolucao();
+                if (prazoPrevisto == null && emp.getDataEmprestimo() != null) {
+                    prazoPrevisto = emp.getDataEmprestimo().plusDays(DIAS_PADRAO_DEVOLUCAO);
+                    emp.setDataPrevistaDevolucao(prazoPrevisto);
+                    atualizado = true;
+                }
+                if (prazoPrevisto != null && prazoPrevisto.isBefore(agora)) {
+                    emp.setStatus("atrasado");
+                    atualizado = true;
+                }
+                if (atualizado) {
+                    emprestimoRepository.save(emp);
+                }
             }
         }
     }
 
+    @Transactional
     public void devolverEmprestimo(Long idEmprestimo) {
         Emprestimo emp = emprestimoRepository.findById(idEmprestimo).orElseThrow();
-        if (!"ativo".equals(emp.getStatus())) throw new RuntimeException("Empréstimo não está ativo");
+        if (!"ativo".equals(emp.getStatus()) && !"atrasado".equals(emp.getStatus())) throw new RuntimeException("Empréstimo não está ativo");
         Equipamento eq = emp.getEquipamento();
         Usuario usuario = emp.getUsuario();
         // Soma quantidade e limite
@@ -62,6 +94,7 @@ public class SolicitacaoEmprestimoService {
         emprestimoRepository.save(emp);
     }
 
+    @Transactional
     public SolicitacaoEmprestimo aprovar(Long id) {
         SolicitacaoEmprestimo s = repository.findById(id).orElseThrow();
         if (!"pendente".equals(s.getStatus())) throw new RuntimeException("Solicitação já processada");
@@ -78,10 +111,15 @@ public class SolicitacaoEmprestimoService {
         usuario.setLimiteEmprestimoUsuario(usuario.getLimiteEmprestimoUsuario() - 1);
         usuarioRepository.save(usuario);
         // Cria registro de empréstimo
-        Emprestimo emp = new Emprestimo();
-        emp.setUsuario(usuario);
-        emp.setEquipamento(eq);
-        emp.setDataEmprestimo(LocalDateTime.now());
+    Emprestimo emp = new Emprestimo();
+    emp.setUsuario(usuario);
+    emp.setEquipamento(eq);
+    LocalDateTime dataEmprestimo = LocalDateTime.now();
+    emp.setDataEmprestimo(dataEmprestimo);
+        emp.setAssinaturaTermo(s.getAssinaturaTermo());
+        emp.setTextoTermo(s.getTextoTermo());
+        emp.setDataAssinaturaTermo(s.getDataAssinatura());
+    emp.setDataPrevistaDevolucao(calcularDataPrevista(s.getDataDesejada(), dataEmprestimo));
         emp.setStatus("ativo");
         emprestimoRepository.save(emp);
         // Atualiza solicitação
@@ -89,9 +127,23 @@ public class SolicitacaoEmprestimoService {
         return repository.save(s);
     }
 
+    @Transactional
     public SolicitacaoEmprestimo recusar(Long id) {
         SolicitacaoEmprestimo s = repository.findById(id).orElseThrow();
         s.setStatus("recusado");
         return repository.save(s);
+    }
+
+    private LocalDateTime calcularDataPrevista(String dataDesejada, LocalDateTime referencia) {
+        LocalDateTime base = referencia != null ? referencia : LocalDateTime.now();
+        if (dataDesejada != null && !dataDesejada.trim().isEmpty()) {
+            try {
+                LocalDate data = LocalDate.parse(dataDesejada.trim());
+                return data.atTime(23, 59);
+            } catch (DateTimeParseException ignored) {
+                // Em caso de erro, seguimos com o prazo padrão
+            }
+        }
+        return base.plusDays(DIAS_PADRAO_DEVOLUCAO);
     }
 }

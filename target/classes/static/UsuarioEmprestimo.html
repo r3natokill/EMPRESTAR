@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meus Empréstimos - EMPRESTAR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="css/theme.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark shadow-sm">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="index.html">EMPRESTAR</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMenu" aria-controls="navbarMenu" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMenu">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0" id="menuUsuario"></ul>
+                <div id="identificacaoLogado" class="d-flex align-items-center ms-3"></div>
+            </div>
+        </div>
+    </nav>
+    <div class="container py-5">
+        <h2 class="section-title mb-4">Meus Empréstimos</h2>
+        <div id="usuarioInfo" class="mb-4"></div>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h3 class="section-title fs-5 mb-0">Empréstimos Ativos</h3>
+            <span class="badge bg-primary" id="totalAtivos"></span>
+        </div>
+        <div id="emprestimosAtivos" class="mb-5"></div>
+        <h3 class="section-title fs-5 mb-3">Histórico de Empréstimos</h3>
+        <div id="historicoEmprestimos"></div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Proteção: se não estiver logado, redireciona para login
+        if (!localStorage.getItem('logado')) {
+            window.location.href = 'login.html';
+        }
+        function renderizarMenuUsuario() {
+            const perfil = localStorage.getItem('perfil');
+            const atual = window.location.pathname.split('/').pop();
+            const linksUsuario = [
+                { href: 'index.html', label: 'Página Inicial' },
+                { href: 'emprestimo.html', label: 'Empréstimo' },
+                { href: 'UsuarioEmprestimo.html', label: 'Meus Empréstimos' },
+                { href: 'chat.html', label: 'Chat com Suporte' }
+            ];
+            document.getElementById('menuUsuario').innerHTML = linksUsuario.filter(l => l.href !== atual).map(l => `<li class="nav-item"><a class="nav-link" href="${l.href}">${l.label}</a></li>`).join('') + `<li class="nav-item"><a class="nav-link" href="#" onclick="logout()">Logout</a></li>`;
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+            renderizarMenuUsuario();
+            function exibirIdentificacaoLogado() {
+                let nome = localStorage.getItem('nomeUsuario') || localStorage.getItem('nomeSuporte') || 'Usuário';
+                let perfil = localStorage.getItem('perfil') || 'usuario';
+                let nivel = perfil === 'admin' ? 'Admin' : perfil.charAt(0).toUpperCase() + perfil.slice(1);
+                let avatar = nome.charAt(0).toUpperCase();
+                let html = `<span class='rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-2' style='width:32px; height:32px; font-size:18px;'>${avatar}</span>`;
+                html += `<span class='fw-bold'>Usuário: ${nome}</span>`;
+                var el = document.getElementById('identificacaoLogado');
+                if (el) el.innerHTML = html;
+            }
+            exibirIdentificacaoLogado();
+            carregarUsuarioInfo();
+            carregarEmprestimos();
+        });
+
+        function capitalizar(str) {
+            if (!str) return '';
+            return str.charAt(0).toUpperCase() + str.slice(1);
+        }
+
+        function construirData(dataValor) {
+            if (!dataValor) return null;
+            if (Array.isArray(dataValor)) {
+                const [ano, mes = 1, dia = 1, hora = 0, minuto = 0, segundo = 0, nano = 0] = dataValor;
+                const millis = Math.floor(nano / 1_000_000);
+                return new Date(ano, mes - 1, dia, hora, minuto, segundo, millis);
+            }
+            if (typeof dataValor === 'string') {
+                const dataIso = new Date(dataValor);
+                if (!Number.isNaN(dataIso.getTime())) return dataIso;
+                const parteData = dataValor.split('T')[0];
+                if (parteData) {
+                    const [ano, mes, dia] = parteData.split('-');
+                    if (ano && mes && dia) {
+                        return new Date(parseInt(ano, 10), parseInt(mes, 10) - 1, parseInt(dia, 10));
+                    }
+                }
+            }
+            return null;
+        }
+
+        function formatarDataHoraBr(dataStr) {
+            const data = construirData(dataStr);
+            if (!data) {
+                if (Array.isArray(dataStr)) return dataStr.join('/');
+                return dataStr || '—';
+            }
+            const diaSemana = capitalizar(data.toLocaleDateString('pt-BR', { weekday: 'long' }));
+            const dia = data.toLocaleDateString('pt-BR', { day: '2-digit' });
+            const mes = capitalizar(data.toLocaleDateString('pt-BR', { month: 'long' }));
+            const ano = data.getFullYear();
+            const hora = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            return `${diaSemana}, ${dia} de ${mes} de ${ano} às ${hora}`;
+        }
+
+        function formatarDataSimplesBr(dataStr) {
+            const data = construirData(dataStr);
+            if (!data) {
+                if (Array.isArray(dataStr)) {
+                    const [ano, mes = '', dia = ''] = dataStr;
+                    return `${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${ano}`;
+                }
+                if (typeof dataStr === 'string' && dataStr.includes('T')) {
+                    const [ano, mes, dia] = dataStr.split('T')[0].split('-');
+                    if (ano && mes && dia) return `${dia}/${mes}/${ano}`;
+                }
+                return dataStr || '—';
+            }
+            const dia = data.toLocaleDateString('pt-BR', { day: '2-digit' });
+            const mes = data.toLocaleDateString('pt-BR', { month: '2-digit' });
+            const ano = data.getFullYear();
+            return `${dia}/${mes}/${ano}`;
+        }
+
+        async function atualizarStatusEmprestimos() {
+            try {
+                await fetch('/api/emprestimos/atualizar-atrasados', { method: 'POST' });
+            } catch (erro) {
+                console.warn('Falha ao atualizar status de empréstimos:', erro);
+            }
+        }
+
+        async function carregarUsuarioInfo() {
+            const res = await fetch('/api/usuarios/me');
+            if (res.ok) {
+                const usuario = await res.json();
+                document.getElementById('usuarioInfo').innerHTML = `
+                    <div class='highlight-box'>
+                        <h5 class='section-title fs-5 mb-3'>Seus Dados</h5>
+                        <div class='row g-2'>
+                            <div class='col-md-4'><b>Nome:</b> ${usuario.nome}</div>
+                            <div class='col-md-4'><b>E-mail:</b> ${usuario.email}</div>
+                            <div class='col-md-4'><b>Limite de Empréstimos:</b> ${usuario.limiteEmprestimoUsuario}</div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+        async function carregarEmprestimos() {
+            try {
+                const idUsuario = localStorage.getItem('idUsuario');
+                if (!idUsuario) {
+                    document.getElementById('emprestimosAtivos').innerHTML = `<div class='alert alert-danger'>Usuário não identificado.</div>`;
+                    document.getElementById('historicoEmprestimos').innerHTML = '';
+                    return;
+                }
+                await atualizarStatusEmprestimos();
+                const res = await fetch(`/api/emprestimos/usuario/${idUsuario}`);
+                if (!res.ok) {
+                    document.getElementById('emprestimosAtivos').innerHTML = `<div class='alert alert-danger'>Erro ao carregar empréstimos do usuário. Status: ${res.status}</div>`;
+                    document.getElementById('historicoEmprestimos').innerHTML = '';
+                    return;
+                }
+                const emprestimos = await res.json();
+                if (!Array.isArray(emprestimos)) {
+                    document.getElementById('emprestimosAtivos').innerHTML = `<div class='alert alert-danger'>Erro: resposta inesperada da API.</div>`;
+                    document.getElementById('historicoEmprestimos').innerHTML = '';
+                    return;
+                }
+                const ativos = emprestimos.filter(e => e.status === 'ativo' || e.status === 'atrasado');
+                const historico = emprestimos.filter(e => e.status === 'devolvido');
+                const badgeAtivos = document.getElementById('totalAtivos');
+                if (badgeAtivos) {
+                    if (ativos.length) {
+                        badgeAtivos.textContent = `${ativos.length} ativo${ativos.length > 1 ? 's' : ''}`;
+                        badgeAtivos.classList.remove('bg-secondary');
+                        badgeAtivos.classList.add('bg-primary');
+                    } else {
+                        badgeAtivos.textContent = 'Nenhum ativo';
+                        badgeAtivos.classList.remove('bg-primary');
+                        badgeAtivos.classList.add('bg-secondary');
+                    }
+                }
+
+                document.getElementById('emprestimosAtivos').innerHTML = ativos.length ? ativos.map(e => {
+                    const nomeEquip = (e.equipamento && e.equipamento.nomeEquipamento) || e.nomeEquipamento || '-';
+                    const atrasado = e.status === 'atrasado';
+                    return `
+                        <div class='card mb-3'>
+                            <div class='card-body'>
+                                <div class='d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2'>
+                                    <span class='fw-semibold text-uppercase text-muted'>${nomeEquip}</span>
+                                    <span class='badge bg-${atrasado ? 'danger' : 'success'} text-uppercase'>${e.status}</span>
+                                </div>
+                                <div><b>Retirado em:</b> ${formatarDataHoraBr(e.dataEmprestimo)}</div>
+                                ${e.dataPrevistaDevolucao ? `<div><b>Devolução prevista:</b> ${formatarDataSimplesBr(e.dataPrevistaDevolucao)}</div>` : ''}
+                                <div class='mt-3 d-flex flex-wrap gap-2'>
+                                    <button class='btn btn-outline-primary btn-sm' onclick='devolverEmprestimo(${e.idEmprestimo})'>Confirmar devolução</button>
+                                    ${atrasado ? `<span class='text-danger small'>Em atraso — devolva o quanto antes.</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('') : '<div class="alert alert-secondary">Nenhum empréstimo ativo.</div>';
+
+                document.getElementById('historicoEmprestimos').innerHTML = historico.length ? historico.map(e => {
+                    const nomeEquip = (e.equipamento && e.equipamento.nomeEquipamento) || e.nomeEquipamento || '-';
+                    const statusClass = e.status === 'devolvido' ? 'secondary' : e.status === 'atrasado' ? 'danger' : 'warning';
+                    return `
+                        <div class='card mb-3'>
+                            <div class='card-body'>
+                                <div class='d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2'>
+                                    <span class='fw-semibold text-uppercase text-muted'>${nomeEquip}</span>
+                                    <span class='badge bg-${statusClass} text-uppercase'>${e.status}</span>
+                                </div>
+                                <div><b>Retirado em:</b> ${formatarDataHoraBr(e.dataEmprestimo)}</div>
+                                ${e.dataPrevistaDevolucao ? `<div><b>Devolução prevista:</b> ${formatarDataSimplesBr(e.dataPrevistaDevolucao)}</div>` : ''}
+                                <div><b>Devolvido em:</b> ${formatarDataSimplesBr(e.dataDevolucao)}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('') : '<div class="alert alert-secondary">Nenhum histórico de empréstimos.</div>';
+            } catch (err) {
+                document.getElementById('emprestimosAtivos').innerHTML = `<div class='alert alert-danger'>Erro ao carregar empréstimos do usuário: ${err.message}</div>`;
+                document.getElementById('historicoEmprestimos').innerHTML = '';
+            }
+        }
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+
+        async function devolverEmprestimo(idEmprestimo) {
+            if (!idEmprestimo) return;
+            if (!confirm('Confirmar devolução deste equipamento?')) {
+                return;
+            }
+            try {
+                const res = await fetch(`/api/emprestimos/${idEmprestimo}/devolver`, { method: 'POST' });
+                if (!res.ok) {
+                    const erro = await res.text();
+                    alert('Falha ao registrar devolução: ' + (erro || res.status));
+                    return;
+                }
+                alert('Devolução registrada com sucesso!');
+                await carregarEmprestimos();
+            } catch (err) {
+                alert('Erro ao devolver: ' + err.message);
+            }
+        }
+    // As funções são chamadas no DOMContentLoaded
+    </script>
+</body>
+</html>
